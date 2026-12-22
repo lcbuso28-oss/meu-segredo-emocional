@@ -1,0 +1,274 @@
+import os
+import re
+import json
+import streamlit as st
+from openai import OpenAI
+from anthropic import Anthropic
+
+# ==============================================================================
+# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (MEU SEGREDO EMOCIONAL)
+# ==============================================================================
+st.set_page_config(
+    page_title="Meu Segredo Emocional",
+    page_icon="🔒",
+    layout="centered",
+    initial_sidebar_state="collapsed"
+)
+
+st.markdown("""
+    <style>
+    #MainMenu {visibility: hidden;}
+    footer {visibility: hidden;}
+    header {visibility: hidden;}
+    .block-container {padding-top: 1.2rem; padding-bottom: 1rem;}
+    </style>
+""", unsafe_allow_html=True)
+
+PASTA_APP = os.path.dirname(os.path.abspath(__file__))
+ARQUIVO_BIBLIOTECA = os.path.join(PASTA_APP, "biblioteca_8_bornes_lcbasic_v8.json")
+
+H = "https://"
+PROVEDORES = {
+    "Google Gemini (Grátis no AI Studio)": {
+        "base_url": H + "generativelanguage" + ".googleapis" + ".com/v1beta/openai/",
+        "modelo": "gemini-3.5-flash-lite",
+        "tipo": "openai_compat",
+        "link": H + "aistudio" + ".google" + ".com/apikey",
+        "prefixo": "AIza"
+    },
+    "ChatGPT / OpenAI": {
+        "base_url": H + "api" + ".openai" + ".com/v1",
+        "modelo": "gpt-4o-mini",
+        "tipo": "openai_compat",
+        "link": H + "platform" + ".openai" + ".com/api-keys",
+        "prefixo": "sk-"
+    },
+    "Claude / Anthropic": {
+        "base_url": None,
+        "modelo": "claude-3-5-haiku-latest",
+        "tipo": "anthropic",
+        "link": H + "console" + ".anthropic" + ".com/settings/keys",
+        "prefixo": "sk-ant-"
+    },
+    "DeepSeek": {
+        "base_url": H + "api" + ".deepseek" + ".com",
+        "modelo": "deepseek-chat",
+        "tipo": "openai_compat",
+        "link": H + "platform" + ".deepseek" + ".com/api_keys",
+        "prefixo": "sk-"
+    },
+    "Groq (Ultra rápido e grátis)": {
+        "base_url": H + "api" + ".groq" + ".com/openai/v1",
+        "modelo": "llama-3.3-70b-versatile",
+        "tipo": "openai_compat",
+        "link": H + "console" + ".groq" + ".com/keys",
+        "prefixo": "gsk_"
+    }
+}
+
+# ==============================================================================
+# CARREGAMENTO AUTOMÁTICO DOS 8 BORNES (.JSON)
+# ==============================================================================
+@st.cache_data
+def carregar_bornes_fixos():
+    bornes = {str(i): "" for i in range(1, 9)}
+    if os.path.exists(ARQUIVO_BIBLIOTECA):
+        with open(ARQUIVO_BIBLIOTECA, "r", encoding="utf-8") as f:
+            dados = json.load(f)
+            for i in range(1, 9):
+                bornes[str(i)] = dados.get(str(i), "")
+    return bornes
+
+conteudo_bornes = carregar_bornes_fixos()
+
+# ==============================================================================
+# TRIAGEM INTELIGENTE LOCAL (ECONOMIA MÁXIMA DE TOKENS)
+# ==============================================================================
+def triagem_inteligente_local(pergunta_usuario):
+    blocos_candidatos = []
+    for num_b in (1, 2, 5, 6, 7):
+        texto_b = conteudo_bornes.get(str(num_b), "").strip()
+        if not texto_b:
+            continue
+        secoes = re.split(r'(?=\n(?:CAP[ÍI]TULO|LIVRO|SE[ÇC][ÃA]O|I\.|II\.|III\.|IV\.|V\.|===))', texto_b)
+        for sec in secoes:
+            sec_limpa = sec.strip()
+            if len(sec_limpa) > 40:
+                blocos_candidatos.append((num_b, sec_limpa[:2200]))
+
+    if not blocos_candidatos:
+        return ""
+
+    palavras_chave = [
+        p for p in re.findall(r'\w+', pergunta_usuario.lower())
+        if len(p) > 3 and p not in ("para", "como", "isso", "este", "esta", "com", "que", "por", "uma", "meu", "minha", "estou", "sinto")
+    ]
+
+    pontuacao = []
+    for num_b, bloco in blocos_candidatos:
+        b_lower = bloco.lower()
+        score = sum(b_lower.count(palavra) for palavra in palavras_chave)
+        pontuacao.append((score, num_b, bloco))
+
+    pontuacao.sort(key=lambda x: x[0], reverse=True)
+    selecionados = [item for item in pontuacao[:4] if item[0] > 0]
+    if not selecionados:
+        selecionados = pontuacao[:2]
+
+    trechos_formatados = [f"[FONTE BORNE 0{num_b}]\n{bloco}" for _, num_b, bloco in selecionados]
+    return "\n\n---\n\n".join(trechos_formatados)
+def extrair_interface_usuario(resposta_bruta):
+    if "[INTERFACE_USUARIO]" in resposta_bruta:
+        return resposta_bruta.split("[INTERFACE_USUARIO]", 1)[1].strip()
+    return resposta_bruta.strip()
+
+def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_final):
+    cfg = PROVEDORES[provedor_nome]
+
+    if cfg["tipo"] == "anthropic":
+        cliente = Anthropic(api_key=api_key)
+        resp = cliente.messages.create(
+            model=cfg["modelo"],
+            max_tokens=1200,
+            temperature=0.35,
+            system=regras_operacionais if regras_operacionais else "Responda com clareza.",
+            messages=[{"role": "user", "content": prompt_final}]
+        )
+        return resp.content[0].text
+    else:
+        cliente = OpenAI(api_key=api_key, base_url=cfg["base_url"])
+        mensagens_api = []
+        if regras_operacionais:
+            mensagens_api.append({"role": "system", "content": regras_operacionais})
+        mensagens_api.append({"role": "user", "content": prompt_final})
+
+        resp = cliente.chat.completions.create(
+            model=cfg["modelo"],
+            messages=mensagens_api,
+            temperature=0.35
+        )
+        return resp.choices[0].message.content
+
+# ==============================================================================
+# TELA DE ENTRADA E ATIVAÇÃO MULTI-IA
+# ==============================================================================
+st.title("🔒 Meu Segredo Emocional")
+st.caption("Conversa segura - sair do app apaga histórico")
+
+if "api_key_usuario" not in st.session_state:
+    st.session_state.api_key_usuario = ""
+if "provedor_escolhido" not in st.session_state:
+    st.session_state.provedor_escolhido = list(PROVEDORES.keys())[0]
+
+if not st.session_state.api_key_usuario:
+    st.info("👋 **Modo de Testes Livre:** Escolha qual Inteligência Artificial você prefere usar e cole sua chave de acesso abaixo.")
+
+    provedor_sel = st.selectbox(
+        "1. Escolha o seu provedor de IA:",
+        options=list(PROVEDORES.keys())
+    )
+    info_prov = PROVEDORES[provedor_sel]
+
+    chave_digitada = st.text_input(
+        f"2. Cole sua chave de API ({provedor_sel.split(' (')[0]}):",
+        type="password",
+        placeholder=f"Ex: {info_prov['prefixo']}..."
+    )
+
+    if st.button("✅ Entrar e Começar a Conversar", use_container_width=True):
+        if len(chave_digitada.strip()) > 15:
+            st.session_state.provedor_escolhido = provedor_sel
+            st.session_state.api_key_usuario = chave_digitada.strip()
+            st.rerun()
+        else:
+            st.error("Chave muito curta ou vazia. Copie o código completo gerado pelo provedor.")
+
+    with st.expander("📖 Onde pegar minha chave de API? (Toque para ver)", expanded=True):
+        st.markdown(f"""
+        **Para o provedor selecionado ({provedor_sel.split(' (')[0]}):**
+        1. Acesse o painel oficial de chaves: [Gerar Chave Aqui]({info_prov['link']})
+        2. Entre com sua conta, clique em **Create API Key** (Criar Chave) e copie o código gerado.
+        3. Cole o código no campo acima e toque em **Entrar**.
+
+        *💡 Dica: Se não quiser gastar nada, escolha **Google Gemini** ou **Groq**, que oferecem chaves gratuitas em menos de 1 minuto.*
+        """)
+    st.stop()
+
+# ==============================================================================
+# BARRA RÁPIDA NO TOPO (RESFRIAR AGORA + APAGAR CONVERSA)
+# ==============================================================================
+MENSAGEM_INICIAL = {
+    "role": "assistant",
+    "content": "Olá. Este é um espaço seguro: sair do app apaga todo o histórico. Pode contar o que está acontecendo agora ou pesando aí dentro."
+}
+
+if "mensagens" not in st.session_state:
+    st.session_state.mensagens = [MENSAGEM_INICIAL]
+
+col1, col2 = st.columns(2)
+with col1:
+    if st.button("🆘 Esfriar o corpo agora", use_container_width=True):
+        roteiro_calma = (
+            "**Pare por 30 segundos antes de decidir ou responder qualquer coisa:**\n\n"
+            "1. **Solte os dentes:** Desencoste os dentes de cima dos de baixo e repouse a língua suavemente no céu da boca.\n"
+            "2. **Apoie os pés:** Sinta as duas solas dos pés firmes no chão horizontal.\n"
+            "3. **Abra o olhar:** Suavize os olhos e enxergue o ambiente inteiro ao seu redor na luz presente.\n"
+            "4. **Dois Suspiros Duplos:** Puxe o ar pelo nariz, dê mais uma puxada curta sem soltar, e sopre bem devagar pela boca. Repita mais uma vez.\n\n"
+            "Quando o peito baixar um pouco, me diga o que mudou aí no corpo."
+        )
+        st.session_state.mensagens.append({"role": "assistant", "content": roteiro_calma})
+        st.rerun()
+
+with col2:
+    if st.button("🗑️ Apagar conversa agora", use_container_width=True):
+        st.session_state.mensagens = [MENSAGEM_INICIAL]
+        st.rerun()
+
+# ==============================================================================
+# TELA DE CONVERSA CONFIDENCIAL
+# ==============================================================================
+for msg in st.session_state.mensagens:
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
+
+if prompt_usuario := st.chat_input("Conta aqui o que você está percebendo..."):
+    st.session_state.mensagens.append({"role": "user", "content": prompt_usuario})
+    with st.chat_message("user"):
+        st.markdown(prompt_usuario)
+
+    with st.chat_message("assistant"):
+        with st.spinner("Ouvindo com calma..."):
+            try:
+                regras_operacionais = conteudo_bornes.get("3", "").strip()
+                if conteudo_bornes.get("4", "").strip():
+                    regras_operacionais += "\n\n[DIRETRIZES COMPLEMENTARES]\n" + conteudo_bornes["4"].strip()
+
+                trechos_relevantes = triagem_inteligente_local(prompt_usuario)
+
+                historico_texto = "\n".join(
+                    [f"{'Usuário' if m['role']=='user' else 'Orientador'}: {m['content']}" for m in st.session_state.mensagens[-6:]]
+                )
+
+                prompt_final = f"""[TRECHOS SELECIONADOS DO ACERVO PARA ESTA PERGUNTA]
+{trechos_relevantes}
+
+[HISTÓRICO RECENTE DA CONVERSA]
+{historico_texto}
+
+[ENTRADA ATUAL DO USUÁRIO]
+{prompt_usuario}
+"""
+                resposta_bruta = chamar_ia_universal(
+                    st.session_state.provedor_escolhido,
+                    st.session_state.api_key_usuario,
+                    regras_operacionais,
+                    prompt_final
+                )
+
+                texto_limpo = extrair_interface_usuario(resposta_bruta or "")
+                st.markdown(texto_limpo)
+                st.session_state.mensagens.append({"role": "assistant", "content": texto_limpo})
+
+            except Exception:
+                provedor_curto = st.session_state.provedor_escolhido.split(" (")[0]
+                st.error(f"Não foi possível conectar com {provedor_curto}. Verifique se sua chave tem cota ativa ou tente enviar novamente.")
