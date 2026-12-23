@@ -1,5 +1,8 @@
 
 
+
+
+
 import os
 import re
 import json
@@ -10,7 +13,7 @@ from openai import OpenAI
 from anthropic import Anthropic
 
 # ==============================================================================
-# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (BARRA FIXA REAL NO TOPO)
+# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (BARRA OPACA FIXA + CAIXA ÚNICA)
 # ==============================================================================
 st.set_page_config(
     page_title="Meu Segredo Emocional",
@@ -27,12 +30,11 @@ st.markdown("""
         display: none !important;
     }
 
-    /* Esconde a dica "Press Ctrl+Enter to submit form" */
     div[data-testid="InputInstructions"] {
         display: none !important;
     }
 
-    /* Barra superior REALMENTE FIXA no alto da tela do celular */
+    /* Barra superior REALMENTE FIXA e OPACA (texto nunca atravessa por trás) */
     .barra-topo-fixa {
         position: fixed !important;
         top: 0 !important;
@@ -40,19 +42,24 @@ st.markdown("""
         right: 0 !important;
         width: 100% !important;
         z-index: 99999 !important;
-        background-color: var(--background-color) !important;
-        border-bottom: 1px solid rgba(128, 128, 128, 0.2) !important;
+        background-color: #ffffff !important;
+        color: #111111 !important;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.25) !important;
         padding: 0.55rem 0.9rem 0.5rem 0.9rem !important;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.05) !important;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.06) !important;
+    }
+    @media (prefers-color-scheme: dark) {
+        .barra-topo-fixa {
+            background-color: #0e1117 !important;
+            color: #fafafa !important;
+        }
     }
 
-    /* Empurra o conteúdo para baixo da barra fixa no alto e dá folga no rodapé */
     .block-container {
-        padding-top: 4.6rem !important;
+        padding-top: 4.8rem !important;
         padding-bottom: 3.5rem !important;
     }
 
-    /* Mantém todos os botões horizontais lado a lado no celular sem empilhar */
     div[data-testid="stHorizontalBlock"] {
         flex-wrap: nowrap !important;
         gap: 0.25rem !important;
@@ -62,7 +69,6 @@ st.markdown("""
         min-width: 0 !important;
     }
 
-    /* Caixa de ferramentas compacta no alto (texto inteiro sem cortar) */
     div[data-testid="stVerticalBlockBorderWrapper"] {
         border-radius: 14px !important;
         padding: 0.25rem 0.25rem !important;
@@ -78,7 +84,6 @@ st.markdown("""
         overflow: visible !important;
     }
 
-    /* Caixa única de entrada no rodapé */
     div[data-testid="stForm"] {
         border: 1px solid rgba(128, 128, 128, 0.35) !important;
         border-radius: 22px !important;
@@ -161,6 +166,25 @@ PROVEDORES = {
 }
 
 # ==============================================================================
+# IDENTIDADE OFICIAL DO MÉTODO LCBASIC (CONSOLIDADA DOS ARTIGOS 50 A 55)
+# ==============================================================================
+IDENTIDADE_OFICIAL_LCBASIC = """
+[IDENTIDADE OFICIAL E SÍNTESE CIENTÍFICA DO MÉTODO LCBASIC]
+- Propósito Prático Central (O que é na prática): O Método LCBASIC é um método prático para ensinar as pessoas a organizar a sua inteligência cortical, criando novos conhecimentos e expondo-se a novas experiências conscientes no Tempo Presente para construir novos caminhos neurais (sinaptogênese autodirigida) e abandonar os antigos caminhos reativos por desuso funcional.
+- Sigla e Nome Completo: Método LCBASIC — Lucidez Basal Cerebral da Arquitetura Sistêmica Integrativa Cortical.
+- Autor e Pesquisador-Chefe: Luiz Carlos Buso, Sociólogo e Pesquisador Independente (Praia Grande, SP, Brasil), obra matriz registrada na Fundação Biblioteca Nacional (EDA/FBN).
+- Premissa Central (Divisão Institucional de Fábrica & Semente Autopoiética): O ser humano é uma semente aberta dotada de Autopoiese Biológica (intrauterina) e Autopoiese Executiva (adulta, Jurisdição Criadora h). O encéfalo divide-se em duas árvores: (1) a Amígdala Central (Árvore Automática), que nasce pronta exclusivamente para preservar a vida física diante de perigos reais e é analfabeta para palavras; e (2) o Córtex Pré-Frontal (Árvore Intencional / Sede das Vontades), cuja mielinização se completa por volta dos 25 anos e guarda as potências natas de criar, vincular-se e realizar no Tempo Presente.
+- Arquitetura Tripartida da Consciência: (1) Arquivo e Métrica Operacional do Trauma em 4 instâncias (contato, gravação sob emoção, exposição na Tela 3D e decisão); (2) Radar Funcional e Metacognição cortical; (3) Experiência da Existência Subjetiva ou Consciência de Si (o saber sereno da própria existência na Sala do Observatório a 0,1 Hz, livre de ruídos projetivos).
+- Sede Sináptica, Sinaptogênese Autodirigida e Corregulação Social: A decisão, a vontade e a Consciência de Si operam no microambiente químico fluido da fenda sináptica. Sustentar novas escolhas maduras recruta a expressão gênica para construir novas sinapses e enfraquecer as trilhas antigas por desuso. Quando o meio extracelular está saturado por cortisol/adrenalina crônicos, o isolamento agrava o bloqueio e o convívio social seguro (corregulação humana via ocitocina e tônus vagal) torna-se necessidade bioquímica — assim como a Estufa Biológica parental na infância.
+- Os Cinco Governadores na Linha do Tempo: Governador Mirim (0–12 anos), Governador Aprendiz (12–25 anos), Governador Inadequado (>25 anos no piloto automático reativo), Governador Sábio (auto-observação analítica) e Governador Sênior (comando maduro e resfriado a 0,1 Hz no Tempo Presente).
+- O Quarteto Operacional de Superação do Trauma:
+  1. Triplo Veto + Resfriamento (0,1 Hz): Veto do Estilo de Vida, Veto do Silêncio (200 ms) e Veto da Respiração, Visão Panorâmica e Geometria de Aterramento (pés planos, língua no palato, 0,1 Hz, e pronto-socorro com gelo no rosto), suspendendo o julgamento cortical até a pacificação fisiológica.
+  2. Identificação e Diagnóstico da Armadilha Mental Traumatizadora na Tela 3D (sem escavar o passado): Auditar comandos contraditórios gravados na menoridade (como Fusão Simbiótica vs. Isolamento Defensivo, Veto Primário por excesso de poda ou omissão de freio corretivo) e separar cirurgicamente crises de relacionamento (alarmes falsos) de reações legítimas de defesa (ameaças reais).
+  3. Perdão Biofísico em Três Atos: Autoperdão pela gravação de contratos sem mielinização cortical na menoridade, perdão de terceiros pela mesma falta de mielinização passada e oferta de pedido de perdão (estorno perimetral) por danos causados.
+  4. Calibração do Treinamento para Desuso: Exposição graduada sob coerência (0,1 Hz) para liquefazer as Redes Perineurais (MMP-9) e enfraquecer a trilha reativa por desuso funcional.
+- Ética da Não-Denúncia, Dor Interoceptiva Sênior e Legados Familiares: O Governador Sênior nunca atua como "denunciador psicológico" das defesas alheias (evitando disparar o orgulho defensivo) nem como "Salvador Passivo" (pois cada um precisa atravessar as próprias falências). Ele acolhe a própria dor interoceptiva legítima e expressa seus limites em primeira pessoa no Tempo Presente a 0,1 Hz. Na parentalidade e sucessão, oferece brechas seguras de inadequação intencional na infância e apresenta legados como Plataforma Aberta de Potência, sem imposição traumática.
+"""
+# ==============================================================================
 # CARREGAMENTO AUTOMÁTICO DOS 8 BORNES (.JSON)
 # ==============================================================================
 @st.cache_data
@@ -177,46 +201,66 @@ conteudo_bornes = carregar_bornes_fixos()
 
 def triagem_inteligente_local(pergunta_usuario):
     blocos_candidatos = []
-    for num_b in (1, 2, 5, 6, 7):
+    for num_b in (1, 2, 5, 6, 7, 8):
         texto_b = conteudo_bornes.get(str(num_b), "").strip()
         if not texto_b:
             continue
-        secoes = re.split(r'(?=\n(?:CAP[ÍI]TULO|LIVRO|SE[ÇC][ÃA]O|I\.|II\.|III\.|IV\.|V\.|===))', texto_b)
+        secoes = re.split(r'(?=\n(?:CAP[ÍI]TULO|LIVRO|SE[ÇC][ÃA]O|ARMADILHA|I\.|II\.|III\.|IV\.|V\.|===))', texto_b)
         for sec in secoes:
             sec_limpa = sec.strip()
             if len(sec_limpa) > 40:
-                blocos_candidatos.append((num_b, sec_limpa[:2200]))
+                blocos_candidatos.append((num_b, sec_limpa[:2600]))
 
     if not blocos_candidatos:
         return ""
 
     if not pergunta_usuario:
-        selecionados = blocos_candidatos[:3]
+        selecionados = blocos_candidatos[:4]
         return "\n\n---\n\n".join([f"[FONTE BORNE 0{num_b}]\n{bloco}" for num_b, bloco in selecionados])
 
     palavras_chave = [
         p for p in re.findall(r'\w+', pergunta_usuario.lower())
-        if len(p) > 3 and p not in ("para", "como", "isso", "este", "esta", "com", "que", "por", "uma", "meu", "minha", "estou", "sinto")
+        if len(p) > 2 and p not in ("para", "como", "isso", "este", "esta", "com", "que", "por", "uma", "meu", "minha", "estou", "sinto", "sobre", "quais", "qual")
     ]
 
     pontuacao = []
     for num_b, bloco in blocos_candidatos:
         b_lower = bloco.lower()
-        score = sum(b_lower.count(palavra) for palavra in palavras_chave)
+        score = sum(b_lower.count(palavra) * 2 for palavra in palavras_chave)
+        if any(t in pergunta_usuario.lower() for t in ("armadilha", "explica", "ensina", "funciona", "conceito", "governador", "filho", "parental", "vontade", "perdao", "perdão", "sinapse", "legado")):
+            if any(t in b_lower for t in ("armadilha", "governador", "parental", "filho", "contrato", "menoridade", "vontade", "perdão", "perdao", "sinapse", "legado")):
+                score += 5
         pontuacao.append((score, num_b, bloco))
 
     pontuacao.sort(key=lambda x: x[0], reverse=True)
-    selecionados = [item for item in pontuacao[:4] if item[0] > 0]
+    selecionados = [item for item in pontuacao[:5] if item[0] > 0]
     if not selecionados:
-        selecionados = pontuacao[:2]
+        selecionados = pontuacao[:3]
 
     trechos_formatados = [f"[FONTE BORNE 0{num_b}]\n{bloco}" for _, num_b, bloco in selecionados]
     return "\n\n---\n\n".join(trechos_formatados)
 
 def extrair_interface_usuario(resposta_bruta):
-    if "[INTERFACE_USUARIO]" in resposta_bruta:
-        return resposta_bruta.split("[INTERFACE_USUARIO]", 1)[1].strip()
-    return resposta_bruta.strip()
+    texto = resposta_bruta.strip()
+
+    if "[INTERFACE_USUARIO]" in texto:
+        texto = texto.split("[INTERFACE_USUARIO]", 1)[1].strip()
+    elif re.search(r'\[/TELEMETRIA[^\]]*\]', texto, flags=re.IGNORECASE):
+        texto = re.split(r'\[/TELEMETRIA[^\]]*\]', texto, maxsplit=1, flags=re.IGNORECASE)[1].strip()
+    elif texto.upper().startswith("[TELEMETRIA"):
+        linhas = texto.splitlines()
+        linhas_limpas = [
+            l for l in linhas
+            if not l.strip().startswith(("[", "*", "-", "•"))
+            and not any(k in l for k in ("Fato vs Justificativa", "Instância de Governo", "Plotagem dos Eixos", "Bornes e Quarteto", "Travas de Segurança", "Regras de Ouro"))
+        ]
+        texto = "\n".join(linhas_limpas).strip()
+
+    texto = re.sub(r'^[\s="\':\]]+', '', texto).strip()
+    if texto.endswith('"') and texto.count('"') == 1:
+        texto = texto[:-1].strip()
+
+    return texto
 
 def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_final, audio_bytes=None, imagem_bytes=None):
     cfg = PROVEDORES[provedor_nome]
@@ -225,8 +269,8 @@ def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_fina
         cliente = Anthropic(api_key=api_key)
         resp = cliente.messages.create(
             model=cfg["modelo"],
-            max_tokens=1200,
-            temperature=0.35,
+            max_tokens=1500,
+            temperature=0.45,
             system=regras_operacionais if regras_operacionais else "Responda com clareza.",
             messages=[{"role": "user", "content": prompt_final}]
         )
@@ -261,7 +305,7 @@ def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_fina
         resp = cliente.chat.completions.create(
             model=cfg["modelo"],
             messages=mensagens_api,
-            temperature=0.35
+            temperature=0.45
         )
         return resp.choices[0].message.content
 # ==============================================================================
@@ -366,7 +410,7 @@ if not st.session_state.api_key_usuario:
         """)
     st.stop()
 # ==============================================================================
-# CAIXA ÚNICA DE FERRAMENTAS NO ALTO DO CHAT (TEXTO COMPLETO SEM CORTAR)
+# CAIXA ÚNICA DE FERRAMENTAS NO ALTO DO CHAT
 # ==============================================================================
 MENSAGEM_INICIAL = {
     "role": "assistant",
@@ -504,9 +548,20 @@ if texto_para_exibir:
     st.session_state.mensagens.append({"role": "user", "content": texto_para_exibir})
     with st.spinner("Observando com calma..."):
         try:
-            regras_operacionais = conteudo_bornes.get("3", "").strip()
+            regras_operacionais = IDENTIDADE_OFICIAL_LCBASIC + "\n\n" + conteudo_bornes.get("3", "").strip()
             if conteudo_bornes.get("4", "").strip():
                 regras_operacionais += "\n\n[DIRETRIZES COMPLEMENTARES]\n" + conteudo_bornes["4"].strip()
+
+            regras_operacionais += """
+
+[DIRETRIZES OBRIGATÓRIAS DE DIÁLOGO, CONHECIMENTO EXTERNO E ARMADILHAS]
+1. PROIBIDO EXIBIR TELEMETRIA: NUNCA escreva [TELEMETRIA_INTERNA], [/TELEMETRIA_INTER], [INTERFACE_USUARIO] ou qualquer bloco técnico. Entregue apenas o texto final limpo ao usuário.
+2. PROIBIDO REPETIR PERGUNTAS CORPORAIS MECÂNICAS: Não repita perguntas sobre 'descolar os dentes', 'mandíbula' ou 'aperto no peito' se já falou disso antes ou se o assunto for conceitual/relacional. Varie a conversa com naturalidade.
+3. ESTRUTURA EM DOIS TEMPOS PARA TEMAS EXTERNOS E AUTORES (ex: Wilhelm Reich, Jung, neurociência, educação, cotidiano):
+   - Primeiro bloco: Apresente fielmente a visão do pensador original ou o conhecimento científico/externo sobre o tema perguntado (use todo o seu conhecimento amplo de mundo, nunca diga que não sabe).
+   - Segundo bloco (Fechamento LCBASIC): Logo abaixo, faça a ponte prática sob a ótica do Método LCBASIC (organização da inteligência cortical, criação de novos caminhos neurais por novas experiências no Tempo Presente e abandono das trilhas antigas por desuso, Ética da Não-Denúncia e Governador Sênior).
+4. ENSINO ABERTO DAS ARMADILHAS E CONCEITOS: Quando o usuário pedir para aprender sobre as Armadilhas Mentais Traumatizadoras, os Cinco Governadores, a Vontade, o Perdão Biofísico ou a Parentalidade, explique o funcionamento completo com exemplos claros do dia a dia antes de fazer uma pergunta reflexiva.
+"""
 
             consulta_triagem = "" if (audio_para_enviar or imagem_para_enviar) else texto_para_exibir
             trechos_relevantes = triagem_inteligente_local(consulta_triagem)
@@ -516,13 +571,13 @@ if texto_para_exibir:
             )
 
             if audio_para_enviar:
-                entrada_descrita = "O usuário enviou um áudio de voz agora. Ouça com atenção o que ele falou e responda seguindo rigorosamente as regras operacionais."
+                entrada_descrita = "O usuário enviou um áudio de voz agora. Ouça com atenção o que ele falou e responda de forma natural, sem tags técnicas."
             elif imagem_para_enviar:
-                entrada_descrita = "O usuário enviou uma foto pela câmera agora. Observe com calma o que aparece na imagem e responda seguindo rigorosamente as regras operacionais."
+                entrada_descrita = "O usuário enviou uma foto pela câmera agora. Observe com calma o que aparece na imagem e responda de forma natural, sem tags técnicas."
             else:
                 entrada_descrita = texto_para_exibir
 
-            prompt_final = f"""[TRECHOS SELECIONADOS DO ACERVO]
+            prompt_final = f"""[TRECHOS SELECIONADOS DO ACERVO LCBASIC]
 {trechos_relevantes}
 
 [HISTÓRICO RECENTE DA CONVERSA]
@@ -574,7 +629,13 @@ if st.session_state.rolar_para_inicio:
         """,
         height=0
     )
-            
+
+
+
+
+
+
+       
 
 
 
