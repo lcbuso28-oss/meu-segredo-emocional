@@ -1,6 +1,7 @@
 import os
 import re
 import json
+import base64
 import streamlit as st
 import streamlit.components.v1 as components
 from openai import OpenAI
@@ -35,35 +36,40 @@ PROVEDORES = {
         "modelo": "gemini-3.5-flash-lite",
         "tipo": "openai_compat",
         "link": H + "aistudio" + ".google" + ".com/apikey",
-        "prefixo": "AIza"
+        "prefixo": "AIza",
+        "aceita_audio_direto": True
     },
     "ChatGPT / OpenAI": {
         "base_url": H + "api" + ".openai" + ".com/v1",
-        "modelo": "gpt-4o-mini",
+        "modelo": "gpt-4o-audio-preview",
         "tipo": "openai_compat",
         "link": H + "platform" + ".openai" + ".com/api-keys",
-        "prefixo": "sk-"
+        "prefixo": "sk-",
+        "aceita_audio_direto": True
     },
     "Claude / Anthropic": {
         "base_url": None,
         "modelo": "claude-3-5-haiku-latest",
         "tipo": "anthropic",
         "link": H + "console" + ".anthropic" + ".com/settings/keys",
-        "prefixo": "sk-ant-"
+        "prefixo": "sk-ant-",
+        "aceita_audio_direto": False
     },
     "DeepSeek": {
         "base_url": H + "api" + ".deepseek" + ".com",
         "modelo": "deepseek-chat",
         "tipo": "openai_compat",
         "link": H + "platform" + ".deepseek" + ".com/api_keys",
-        "prefixo": "sk-"
+        "prefixo": "sk-",
+        "aceita_audio_direto": False
     },
     "Groq (Ultra rápido e grátis)": {
         "base_url": H + "api" + ".groq" + ".com/openai/v1",
         "modelo": "llama-3.3-70b-versatile",
         "tipo": "openai_compat",
         "link": H + "console" + ".groq" + ".com/keys",
-        "prefixo": "gsk_"
+        "prefixo": "gsk_",
+        "aceita_audio_direto": False
     }
 }
 
@@ -83,7 +89,7 @@ def carregar_bornes_fixos():
 conteudo_bornes = carregar_bornes_fixos()
 
 # ==============================================================================
-# TRIAGEM INTELIGENTE LOCAL (ECONOMIA MÁXIMA DE TOKENS)
+# TRIAGEM INTELIGENTE LOCAL
 # ==============================================================================
 def triagem_inteligente_local(pergunta_usuario):
     blocos_candidatos = []
@@ -99,6 +105,10 @@ def triagem_inteligente_local(pergunta_usuario):
 
     if not blocos_candidatos:
         return ""
+
+    if not pergunta_usuario:
+        selecionados = blocos_candidatos[:3]
+        return "\n\n---\n\n".join([f"[FONTE BORNE 0{num_b}]\n{bloco}" for num_b, bloco in selecionados])
 
     palavras_chave = [
         p for p in re.findall(r'\w+', pergunta_usuario.lower())
@@ -123,7 +133,7 @@ def extrair_interface_usuario(resposta_bruta):
         return resposta_bruta.split("[INTERFACE_USUARIO]", 1)[1].strip()
     return resposta_bruta.strip()
 
-def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_final):
+def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_final, audio_bytes=None):
     cfg = PROVEDORES[provedor_nome]
 
     if cfg["tipo"] == "anthropic":
@@ -141,7 +151,18 @@ def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_fina
         mensagens_api = []
         if regras_operacionais:
             mensagens_api.append({"role": "system", "content": regras_operacionais})
-        mensagens_api.append({"role": "user", "content": prompt_final})
+
+        if audio_bytes is not None and cfg["aceita_audio_direto"]:
+            audio_b64 = base64.b64encode(audio_bytes).decode("utf-8")
+            mensagens_api.append({
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt_final},
+                    {"type": "input_audio", "input_audio": {"data": audio_b64, "format": "wav"}}
+                ]
+            })
+        else:
+            mensagens_api.append({"role": "user", "content": prompt_final})
 
         resp = cliente.chat.completions.create(
             model=cfg["modelo"],
@@ -160,6 +181,8 @@ if "api_key_usuario" not in st.session_state:
     st.session_state.api_key_usuario = ""
 if "provedor_escolhido" not in st.session_state:
     st.session_state.provedor_escolhido = list(PROVEDORES.keys())[0]
+if "ultimo_audio_id" not in st.session_state:
+    st.session_state.ultimo_audio_id = None
 
 if not st.session_state.api_key_usuario:
     st.info("👋 **Modo de Testes Livre:** Escolha qual Inteligência Artificial você prefere usar e cole sua chave de acesso abaixo.")
@@ -200,7 +223,7 @@ if not st.session_state.api_key_usuario:
 # ==============================================================================
 MENSAGEM_INICIAL = {
     "role": "assistant",
-    "content": "Olá. Este é um espaço seguro: sair do app apaga todo o histórico. Pode contar o que está acontecendo agora ou pesando aí dentro."
+    "content": "Olá. Este é um espaço seguro: sair do app apaga todo o histórico. Toque no microfone para falar direto ou escreva o que está acontecendo agora."
 }
 
 if "mensagens" not in st.session_state:
@@ -223,6 +246,7 @@ with col1:
 with col2:
     if st.button("🗑️ Apagar conversa agora", use_container_width=True):
         st.session_state.mensagens = [MENSAGEM_INICIAL]
+        st.session_state.ultimo_audio_id = None
         st.rerun()
 
 # ==============================================================================
@@ -232,10 +256,47 @@ for msg in st.session_state.mensagens:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-if prompt_usuario := st.chat_input("Conta aqui o que você está percebendo..."):
-    st.session_state.mensagens.append({"role": "user", "content": prompt_usuario})
+# Botão nativo de falar (envia áudio direto para a IA sem converter em texto)
+audio_gravado = st.audio_input("🎤 Toque para falar direto (sem abrir o teclado)")
+texto_digitado = st.chat_input("Ou escreva aqui o que você está percebendo...")
+
+audio_para_enviar = None
+texto_para_exibir = None
+
+if audio_gravado is not None:
+    bytes_atuais = audio_gravado.getvalue()
+    hash_atual = hash(bytes_atuais)
+    if hash_atual != st.session_state.ultimo_audio_id:
+        st.session_state.ultimo_audio_id = hash_atual
+        cfg_atual = PROVEDORES[st.session_state.provedor_escolhido]
+        if cfg_atual["aceita_audio_direto"]:
+            audio_para_enviar = bytes_atuais
+            texto_para_exibir = "🎤 *[Mensagem de voz enviada]*"
+        else:
+            st.warning("Para envio direto de áudio sem transcrição, selecione Google Gemini ou ChatGPT. Nos demais, use o microfone do teclado.")
+
+if texto_digitado:
+    texto_para_exibir = texto_digitado
+
+if texto_para_exibir:
+    # Recolhe o teclado do celular imediatamente
+    components.html(
+        """
+        <script>
+        const doc = window.parent.document;
+        if (doc.activeElement) { doc.activeElement.blur(); }
+        doc.querySelectorAll('textarea, input').forEach(el => el.blur());
+        </script>
+        """,
+        height=0
+    )
+
+    st.session_state.mensagens.append({"role": "user", "content": texto_para_exibir})
     with st.chat_message("user"):
-        st.markdown(prompt_usuario)
+        st.markdown(texto_para_exibir)
+
+    # Âncora invisível no início exato da nova resposta
+    st.markdown('<div id="inicio-nova-resposta"></div>', unsafe_allow_html=True)
 
     with st.chat_message("assistant"):
         with st.spinner("Ouvindo com calma..."):
@@ -244,31 +305,53 @@ if prompt_usuario := st.chat_input("Conta aqui o que você está percebendo...")
                 if conteudo_bornes.get("4", "").strip():
                     regras_operacionais += "\n\n[DIRETRIZES COMPLEMENTARES]\n" + conteudo_bornes["4"].strip()
 
-                trechos_relevantes = triagem_inteligente_local(prompt_usuario)
+                consulta_triagem = "" if audio_para_enviar else texto_para_exibir
+                trechos_relevantes = triagem_inteligente_local(consulta_triagem)
 
                 historico_texto = "\n".join(
                     [f"{'Usuário' if m['role']=='user' else 'Orientador'}: {m['content']}" for m in st.session_state.mensagens[-6:]]
                 )
 
-                prompt_final = f"""[TRECHOS SELECIONADOS DO ACERVO PARA ESTA PERGUNTA]
+                entrada_descrita = "O usuário enviou um áudio de voz agora. Ouça com atenção o que ele falou e responda seguindo rigorosamente as regras operacionais." if audio_para_enviar else texto_para_exibir
+
+                prompt_final = f"""[TRECHOS SELECIONADOS DO ACERVO]
 {trechos_relevantes}
 
 [HISTÓRICO RECENTE DA CONVERSA]
 {historico_texto}
 
 [ENTRADA ATUAL DO USUÁRIO]
-{prompt_usuario}
+{entrada_descrita}
 """
                 resposta_bruta = chamar_ia_universal(
                     st.session_state.provedor_escolhido,
                     st.session_state.api_key_usuario,
                     regras_operacionais,
-                    prompt_final
+                    prompt_final,
+                    audio_bytes=audio_para_enviar
                 )
 
                 texto_limpo = extrair_interface_usuario(resposta_bruta or "")
                 st.markdown(texto_limpo)
                 st.session_state.mensagens.append({"role": "assistant", "content": texto_limpo})
+
+                # Posiciona a tela no início da resposta e garante teclado fechado
+                components.html(
+                    """
+                    <script>
+                    setTimeout(function() {
+                        const doc = window.parent.document;
+                        if (doc.activeElement) { doc.activeElement.blur(); }
+                        doc.querySelectorAll('textarea, input').forEach(el => el.blur());
+                        const alvo = doc.getElementById('inicio-nova-resposta');
+                        if (alvo) {
+                            alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                    }, 200);
+                    </script>
+                    """,
+                    height=0
+                )
 
             except Exception:
                 provedor_curto = st.session_state.provedor_escolhido.split(" (")[0]
