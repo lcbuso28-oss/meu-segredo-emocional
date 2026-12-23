@@ -13,12 +13,16 @@ import streamlit.components.v1 as components
 from openai import OpenAI
 from anthropic import Anthropic
 
+PASTA_APP = os.path.dirname(os.path.abspath(__file__))
+ARQUIVO_BIBLIOTECA = os.path.join(PASTA_APP, "biblioteca_8_bornes_lcbasic_v8.json")
+ARQUIVO_LOGO = os.path.join(PASTA_APP, "logo_app.png")
+
 # ==============================================================================
 # CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (MODO HISTÓRICO + IDENTIDADE RODAPÉ)
 # ==============================================================================
 st.set_page_config(
     page_title="Meu Segredo Emocional",
-    page_icon="🔒",
+    page_icon=ARQUIVO_LOGO if os.path.exists(ARQUIVO_LOGO) else "🔒",
     layout="centered",
     initial_sidebar_state="collapsed"
 )
@@ -121,10 +125,6 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-PASTA_APP = os.path.dirname(os.path.abspath(__file__))
-ARQUIVO_BIBLIOTECA = os.path.join(PASTA_APP, "biblioteca_8_bornes_lcbasic_v8.json")
-ARQUIVO_LOGO = os.path.join(PASTA_APP, "logo_app.png")
-
 @st.cache_data
 def carregar_logo_b64():
     if os.path.exists(ARQUIVO_LOGO):
@@ -133,6 +133,24 @@ def carregar_logo_b64():
     return ""
 
 LOGO_DATA_URI = carregar_logo_b64()
+
+if LOGO_DATA_URI:
+    components.html(
+        f"""
+        <script>
+        const doc = window.parent.document;
+        doc.querySelectorAll("link[rel*='icon']").forEach(el => el.remove());
+        ['icon', 'shortcut icon', 'apple-touch-icon'].forEach(rel => {{
+            const link = doc.createElement('link');
+            link.rel = rel;
+            link.type = 'image/png';
+            link.href = '{LOGO_DATA_URI}';
+            doc.head.appendChild(link);
+        }});
+        </script>
+        """,
+        height=0
+    )
 H = "https://"
 PROVEDORES = {
     "Google Gemini (Grátis no AI Studio)": {
