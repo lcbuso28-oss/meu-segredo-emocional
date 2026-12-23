@@ -1,4 +1,6 @@
 
+
+
 import os
 import re
 import json
@@ -25,14 +27,34 @@ st.markdown("""
         display: none !important;
     }
 
+    /* Esconde qualquer selo residual do Streamlit caso carregue antes do embed */
+    div[class*="viewerBadge"], a[class*="viewerBadge"], div[data-testid="stStatusWidget"],
+    div[class*="_container_"][class*="_gzau3_"], div[class*="profileContainer"] {
+        display: none !important;
+        visibility: hidden !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+
     /* Esconde a dica "Press Ctrl+Enter to submit form" */
     div[data-testid="InputInstructions"] {
         display: none !important;
     }
 
     .block-container {
-        padding-top: 0.9rem;
-        padding-bottom: 1.5rem;
+        padding-top: 0.4rem !important;
+        padding-bottom: 1.5rem !important;
+    }
+
+    /* Barra superior presa no alto da tela ao rolar a conversa */
+    .topo-fixo-app {
+        position: sticky;
+        top: 0;
+        z-index: 999;
+        background-color: var(--background-color);
+        padding: 0.45rem 0 0.35rem 0;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.15);
+        margin-bottom: 0.4rem;
     }
 
     /* Mantém todos os botões horizontais lado a lado no celular sem empilhar */
@@ -45,26 +67,27 @@ st.markdown("""
         min-width: 0 !important;
     }
 
-    /* Caixa de ferramentas compacta no alto */
+    /* Caixa de ferramentas compacta no alto (texto inteiro sem cortar) */
     div[data-testid="stVerticalBlockBorderWrapper"] {
-        border-radius: 16px !important;
-        padding: 0.3rem 0.35rem !important;
-        margin-bottom: 0.6rem !important;
+        border-radius: 14px !important;
+        padding: 0.25rem 0.3rem !important;
+        margin-bottom: 0.5rem !important;
     }
     div[data-testid="stVerticalBlockBorderWrapper"] button {
         border-radius: 999px !important;
-        height: 2.1rem !important;
-        min-height: 2.1rem !important;
-        padding: 0 0.15rem !important;
-        font-size: 0.78rem !important;
+        height: 2rem !important;
+        min-height: 2rem !important;
+        padding: 0 0.1rem !important;
+        font-size: 0.72rem !important;
         white-space: nowrap !important;
+        overflow: visible !important;
     }
 
-    /* Estiliza o formulário inferior como a caixa única de 2 linhas */
+    /* Caixa única de entrada no rodapé */
     div[data-testid="stForm"] {
         border: 1px solid rgba(128, 128, 128, 0.35) !important;
         border-radius: 22px !important;
-        padding: 0.5rem 0.65rem 0.45rem 0.65rem !important;
+        padding: 0.45rem 0.6rem 0.45rem 0.6rem !important;
         background-color: var(--secondary-background-color) !important;
         box-shadow: 0 2px 8px rgba(0,0,0,0.06) !important;
     }
@@ -74,13 +97,13 @@ st.markdown("""
         box-shadow: none !important;
         padding: 0.2rem 0.2rem !important;
         font-size: 1rem !important;
-        min-height: 2.4rem !important;
+        min-height: 2.3rem !important;
     }
     div[data-testid="stForm"] button {
         border-radius: 999px !important;
         height: 2.2rem !important;
         min-height: 2.2rem !important;
-        padding: 0 0.4rem !important;
+        padding: 0 0.3rem !important;
         font-size: 1rem !important;
     }
     </style>
@@ -248,19 +271,21 @@ def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_fina
         return resp.choices[0].message.content
 
 # ==============================================================================
-# CABEÇALHO COM LOGOTIPO DISCRETO NO CANTO SUPERIOR DIREITO
+# BARRA SUPERIOR FIXA NO ALTO (LOGOTIPO NO LUGAR DO CADEADO + TÍTULO PRESO)
 # ==============================================================================
 logo_html = (
-    f'<img src="{LOGO_DATA_URI}" style="width:42px; height:42px; object-fit:contain; border-radius:50%; flex-shrink:0;" />'
-    if LOGO_DATA_URI else ""
+    f'<img src="{LOGO_DATA_URI}" style="width:46px; height:46px; object-fit:contain; border-radius:50%; flex-shrink:0;" />'
+    if LOGO_DATA_URI else "🔒"
 )
 st.markdown(f"""
-    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:0.3rem;">
-        <div>
-            <h2 style="margin:0; padding:0; font-size:1.45rem; line-height:1.2;">🔒 Meu Segredo Emocional</h2>
-            <p style="margin:0.15rem 0 0 0; font-size:0.82rem; opacity:0.7;">Conversa segura - sair do app apaga histórico</p>
+    <div class="topo-fixo-app">
+        <div style="display:flex; align-items:center; justify-content:flex-start; gap:12px;">
+            {logo_html}
+            <div>
+                <h2 style="margin:0; padding:0; font-size:1.35rem; line-height:1.15;">Meu Segredo Emocional</h2>
+                <p style="margin:0.15rem 0 0 0; font-size:0.78rem; opacity:0.75;">Conversa segura - sair do app apaga histórico</p>
+            </div>
         </div>
-        {logo_html}
     </div>
 """, unsafe_allow_html=True)
 
@@ -285,15 +310,25 @@ if chave_url and not st.session_state.api_key_usuario:
     if prov_url in PROVEDORES:
         st.session_state.provedor_escolhido = prov_url
 
+# Ativa automaticamente ?embed=true (remove coroa e bonequinho) + restaura chave salva
 components.html(
     """
     <script>
     const urlParams = new URLSearchParams(window.parent.location.search);
     const chaveSalva = localStorage.getItem('lcbasic_api_key');
     const provSalvo = localStorage.getItem('lcbasic_provedor');
+    let precisaRedirecionar = false;
+
+    if (urlParams.get('embed') !== 'true') {
+        urlParams.set('embed', 'true');
+        precisaRedirecionar = true;
+    }
     if (chaveSalva && !urlParams.get('k')) {
         urlParams.set('k', chaveSalva);
         if (provSalvo) urlParams.set('p', provSalvo);
+        precisaRedirecionar = true;
+    }
+    if (precisaRedirecionar) {
         window.parent.location.search = urlParams.toString();
     }
     </script>
@@ -321,6 +356,7 @@ if not st.session_state.api_key_usuario:
         if len(chave_limpa) > 15:
             st.session_state.provedor_escolhido = provedor_sel
             st.session_state.api_key_usuario = chave_limpa
+            st.query_params["embed"] = "true"
             st.query_params["k"] = chave_limpa
             st.query_params["p"] = provedor_sel
             components.html(
@@ -347,7 +383,7 @@ if not st.session_state.api_key_usuario:
         """)
     st.stop()
 # ==============================================================================
-# CAIXA ÚNICA DE FERRAMENTAS NO ALTO DO CHAT (PRONTA PARA NOVOS MÓDULOS)
+# CAIXA ÚNICA DE FERRAMENTAS NO ALTO DO CHAT (TEXTO COMPLETO SEM CORTAR)
 # ==============================================================================
 MENSAGEM_INICIAL = {
     "role": "assistant",
@@ -358,7 +394,7 @@ if "mensagens" not in st.session_state:
     st.session_state.mensagens = [MENSAGEM_INICIAL]
 
 with st.container(border=True):
-    f1, f2, f3 = st.columns([1, 1, 1])
+    f1, f2, f3 = st.columns([1.05, 1, 0.95])
     with f1:
         if st.button("🆘 Esfriar", use_container_width=True, help="Pausa física imediata"):
             roteiro_calma = (
@@ -385,12 +421,13 @@ with st.container(border=True):
             st.session_state.api_key_usuario = ""
             st.session_state.painel_ativo = None
             st.query_params.clear()
+            st.query_params["embed"] = "true"
             components.html(
                 """
                 <script>
                 localStorage.removeItem('lcbasic_api_key');
                 localStorage.removeItem('lcbasic_provedor');
-                const urlLimpa = window.parent.location.origin + window.parent.location.pathname;
+                const urlLimpa = window.parent.location.origin + window.parent.location.pathname + '?embed=true';
                 window.parent.history.replaceState({}, document.title, urlLimpa);
                 </script>
                 """,
@@ -430,7 +467,7 @@ with st.form("caixa_unica_chat", clear_on_submit=True):
         height=68
     )
 
-    c_espaco, c_mic, c_cam, c_env = st.columns([3.7, 1.1, 1.1, 1.1])
+    c_espaco, c_mic, c_cam, c_env = st.columns([3.4, 1.2, 1.2, 1.2])
     with c_mic:
         clicou_mic = st.form_submit_button("🎤", use_container_width=True)
     with c_cam:
@@ -545,7 +582,7 @@ if st.session_state.rolar_para_inicio:
             const ancora = doc.getElementById('ancora-topo-resposta');
             const container = doc.querySelector('[data-testid="stAppViewContainer"]') || doc.querySelector('section.main');
             if (ancora && container) {
-                const posTop = ancora.getBoundingClientRect().top + container.scrollTop - 24;
+                const posTop = ancora.getBoundingClientRect().top + container.scrollTop - 85;
                 container.scrollTo({ top: Math.max(0, posTop), behavior: 'smooth' });
             } else if (ancora) {
                 ancora.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -555,6 +592,7 @@ if st.session_state.rolar_para_inicio:
         """,
         height=0
     )
+            
 
 
 
