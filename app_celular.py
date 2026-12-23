@@ -1,17 +1,20 @@
 
 
 
+
+
 import os
 import re
 import json
 import base64
+import urllib.parse
 import streamlit as st
 import streamlit.components.v1 as components
 from openai import OpenAI
 from anthropic import Anthropic
 
 # ==============================================================================
-# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (IDENTIDADE FIXA NO RODAPÉ)
+# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (MODO HISTÓRICO + IDENTIDADE RODAPÉ)
 # ==============================================================================
 st.set_page_config(
     page_title="Meu Segredo Emocional",
@@ -55,33 +58,41 @@ st.markdown("""
 
     /* Topo livre e folga inferior para a caixa de texto parar acima da barra */
     .block-container {
-        padding-top: 0.8rem !important;
+        padding-top: 0.65rem !important;
         padding-bottom: 6.8rem !important;
     }
 
     div[data-testid="stHorizontalBlock"] {
         flex-wrap: nowrap !important;
-        gap: 0.25rem !important;
-        align-items: center !important;
+        gap: 0.35rem !important;
+        align-items: stretch !important;
     }
     div[data-testid="stHorizontalBlock"] > div {
         min-width: 0 !important;
     }
 
-    /* Caixa de ferramentas compacta no alto (palavras inteiras sem cortar) */
+    /* Seletor superior dividido em 2 lados (Com Histórico vs Sem Histórico) */
     div[data-testid="stVerticalBlockBorderWrapper"] {
         border-radius: 14px !important;
-        padding: 0.25rem 0.25rem !important;
+        padding: 0.3rem 0.35rem !important;
         margin-bottom: 0.55rem !important;
     }
     div[data-testid="stVerticalBlockBorderWrapper"] button {
-        border-radius: 999px !important;
-        height: 2rem !important;
-        min-height: 2rem !important;
-        padding: 0 0.05rem !important;
-        font-size: 0.62rem !important;
-        white-space: nowrap !important;
-        overflow: visible !important;
+        border-radius: 12px !important;
+        height: auto !important;
+        min-height: 2.3rem !important;
+        padding: 0.25rem 0.35rem !important;
+        font-size: 0.72rem !important;
+        line-height: 1.15 !important;
+        white-space: normal !important;
+    }
+    .legenda-modo {
+        font-size: 0.66rem;
+        line-height: 1.2;
+        opacity: 0.78;
+        text-align: center;
+        margin-top: 0.22rem;
+        padding: 0 0.15rem;
     }
 
     /* Caixa única de entrada logo acima da barra da marca */
@@ -305,27 +316,8 @@ def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_fina
         )
         return resp.choices[0].message.content
 # ==============================================================================
-# BARRA FIXA INFERIOR DA MARCA (MEU SEGREDO / EMOCIONAL QUEBRADOS À ESQUERDA)
+# INICIALIZAÇÃO DE ESTADOS E RESTAURAÇÃO DE CHAVE + HISTÓRICO LOCAL DO APARELHO
 # ==============================================================================
-logo_html = (
-    f'<img src="{LOGO_DATA_URI}" style="width:48px; height:48px; object-fit:contain; border-radius:50%; flex-shrink:0;" />'
-    if LOGO_DATA_URI else "🔒"
-)
-st.markdown(f"""
-    <div class="barra-rodape-marca">
-        <div style="max-width:700px; margin:0 auto; padding-right:115px; display:flex; align-items:center; justify-content:flex-start; gap:10px;">
-            {logo_html}
-            <div style="line-height:1.15;">
-                <div style="font-weight:700; font-size:1.05rem;">Meu Segredo</div>
-                <div style="font-weight:700; font-size:1.05rem;">Emocional</div>
-                <div style="font-size:0.68rem; opacity:0.75; margin-top:3px; line-height:1.2;">
-                    Conversa segura<br/>sair do app apaga histórico
-                </div>
-            </div>
-        </div>
-    </div>
-""", unsafe_allow_html=True)
-
 if "api_key_usuario" not in st.session_state:
     st.session_state.api_key_usuario = ""
 if "provedor_escolhido" not in st.session_state:
@@ -340,24 +332,80 @@ if "rolar_para_inicio" not in st.session_state:
     st.session_state.rolar_para_inicio = False
 if "nome_usuario" not in st.session_state:
     st.session_state.nome_usuario = ""
+if "modo_historico" not in st.session_state:
+    st.session_state.modo_historico = True
 
 chave_url = st.query_params.get("k", "")
 prov_url = st.query_params.get("p", "")
+modo_url = st.query_params.get("m", "")
+hist_url = st.query_params.get("h", "")
+nome_url = st.query_params.get("n", "")
 
 if chave_url and not st.session_state.api_key_usuario:
     st.session_state.api_key_usuario = chave_url
     if prov_url in PROVEDORES:
         st.session_state.provedor_escolhido = prov_url
 
+if modo_url == "0":
+    st.session_state.modo_historico = False
+elif modo_url == "1":
+    st.session_state.modo_historico = True
+
+if nome_url and not st.session_state.nome_usuario:
+    st.session_state.nome_usuario = nome_url
+
+# Barra fixa inferior da marca (atualiza legenda conforme o modo escolhido)
+legenda_rodape = (
+    "Memória local ativa<br/>lembra das conversas no aparelho"
+    if st.session_state.modo_historico
+    else "Conversa segura<br/>sair do app apaga histórico"
+)
+logo_html = (
+    f'<img src="{LOGO_DATA_URI}" style="width:48px; height:48px; object-fit:contain; border-radius:50%; flex-shrink:0;" />'
+    if LOGO_DATA_URI else "🔒"
+)
+st.markdown(f"""
+    <div class="barra-rodape-marca">
+        <div style="max-width:700px; margin:0 auto; padding-right:115px; display:flex; align-items:center; justify-content:flex-start; gap:10px;">
+            {logo_html}
+            <div style="line-height:1.15;">
+                <div style="font-weight:700; font-size:1.05rem;">Meu Segredo</div>
+                <div style="font-weight:700; font-size:1.05rem;">Emocional</div>
+                <div style="font-size:0.68rem; opacity:0.75; margin-top:3px; line-height:1.2;">
+                    {legenda_rodape}
+                </div>
+            </div>
+        </div>
+    </div>
+""", unsafe_allow_html=True)
+
+# Restaura chave e histórico salvo no localStorage do aparelho quando o modo está ativo
 components.html(
     """
     <script>
     const urlParams = new URLSearchParams(window.parent.location.search);
     const chaveSalva = localStorage.getItem('lcbasic_api_key');
     const provSalvo = localStorage.getItem('lcbasic_provedor');
+    const modoSalvo = localStorage.getItem('lcbasic_modo_hist') || '1';
+    const histSalvo = localStorage.getItem('lcbasic_historico');
+    const nomeSalvo = localStorage.getItem('lcbasic_nome_user');
+    let redirecionar = false;
+
     if (chaveSalva && !urlParams.get('k')) {
         urlParams.set('k', chaveSalva);
         if (provSalvo) urlParams.set('p', provSalvo);
+        redirecionar = true;
+    }
+    if (!urlParams.get('m')) {
+        urlParams.set('m', modoSalvo);
+        redirecionar = true;
+    }
+    if (modoSalvo === '1' && histSalvo && !urlParams.get('h')) {
+        urlParams.set('h', histSalvo);
+        if (nomeSalvo) urlParams.set('n', nomeSalvo);
+        redirecionar = true;
+    }
+    if (redirecionar) {
         window.parent.location.search = urlParams.toString();
     }
     </script>
@@ -366,7 +414,7 @@ components.html(
 )
 
 if not st.session_state.api_key_usuario:
-    st.info("👋 **Ativação Única:** Escolha sua Inteligência Artificial e cole sua chave. Ela ficará salva apenas neste celular; suas conversas continuam sendo apagadas ao sair.")
+    st.info("👋 **Ativação Única:** Escolha sua Inteligência Artificial e cole sua chave. Ela ficará salva apenas neste celular.")
 
     provedor_sel = st.selectbox(
         "1. Escolha o seu provedor de IA:",
@@ -411,12 +459,12 @@ if not st.session_state.api_key_usuario:
         """)
     st.stop()
 # ==============================================================================
-# CAIXA ÚNICA DE FERRAMENTAS NO ALTO DO CHAT (PALAVRAS INTEIRAS)
+# SELETOR DIVIDIDO NO TOPO: [COM HISTÓRICO] vs [SEM HISTÓRICO]
 # ==============================================================================
 MENSAGEM_INICIAL = {
     "role": "assistant",
     "content": (
-        "Olá. Este é um espaço seguro: sair do app apaga todo o histórico.\n\n"
+        "Olá. Este é um espaço seguro.\n\n"
         "Caso queira, me chame de **Luca** — sou o facilitador para ajudar você a romper as armadilhas mentais criadas na infância, "
         "utilizando a metodologia **LCBASIC** (Lucidez Cerebral Basal da Arquitetura Sistêmica Integrativa Cortical).\n\n"
         "E você, **como gosta que eu te chame aqui no app?**"
@@ -424,50 +472,65 @@ MENSAGEM_INICIAL = {
 }
 
 if "mensagens" not in st.session_state:
-    st.session_state.mensagens = [MENSAGEM_INICIAL]
+    mensagens_carregadas = [MENSAGEM_INICIAL]
+    if st.session_state.modo_historico and hist_url:
+        try:
+            lista_hist = json.loads(urllib.parse.unquote(hist_url))
+            if isinstance(lista_hist, list) and len(lista_hist) > 0:
+                mensagens_carregadas = lista_hist
+        except Exception:
+            pass
+    st.session_state.mensagens = mensagens_carregadas
 
 with st.container(border=True):
-    f1, f2, f3 = st.columns([1, 1, 1])
-    with f1:
-        if st.button("🆘 Esfriar", use_container_width=True, help="Pausa física imediata"):
-            roteiro_calma = (
-                "**Pare por 30 segundos antes de decidir ou responder qualquer coisa:**\n\n"
-                "1. **Solte os dentes:** Desencoste os dentes de cima dos de baixo e repouse a língua suavemente no céu da boca.\n"
-                "2. **Apoie os pés:** Sinta as duas solas dos pés firmes no chão horizontal.\n"
-                "3. **Abra o olhar:** Suavize os olhos e enxergue o ambiente inteiro ao seu redor na luz presente.\n"
-                "4. **Dois Suspiros Duplos:** Puxe o ar pelo nariz, dê mais uma puxada curta sem soltar, e sopre bem devagar pela boca. Repita mais uma vez.\n\n"
-                "Quando o peito baixar um pouco, me diga o que mudou aí no corpo."
-            )
-            st.session_state.mensagens.append({"role": "assistant", "content": roteiro_calma})
-            st.session_state.painel_ativo = None
-            st.session_state.rolar_para_inicio = True
-            st.rerun()
-    with f2:
-        if st.button("🗑️ Limpar", use_container_width=True, help="Apagar conversa agora"):
-            st.session_state.mensagens = [MENSAGEM_INICIAL]
-            st.session_state.nome_usuario = ""
-            st.session_state.ultimo_audio_id = None
-            st.session_state.ultima_foto_id = None
-            st.session_state.painel_ativo = None
-            st.rerun()
-    with f3:
-        if st.button("🔑 Chave", use_container_width=True, help="Trocar Chave de API"):
-            st.session_state.api_key_usuario = ""
-            st.session_state.nome_usuario = ""
-            st.session_state.painel_ativo = None
-            st.query_params.clear()
+    col_esq, col_dir = st.columns([1, 1])
+    with col_esq:
+        ativo_com = st.session_state.modo_historico
+        rotulo_com = "🟢 App com Histórico" if ativo_com else "⚪ App com Histórico"
+        if st.button(rotulo_com, use_container_width=True, type="primary" if ativo_com else "secondary"):
+            st.session_state.modo_historico = True
+            st.query_params["m"] = "1"
+            hist_str = json.dumps(st.session_state.mensagens[-20:], ensure_ascii=False)
             components.html(
-                """
+                f"""
                 <script>
-                localStorage.removeItem('lcbasic_api_key');
-                localStorage.removeItem('lcbasic_provedor');
-                const urlLimpa = window.parent.location.origin + window.parent.location.pathname;
-                window.parent.history.replaceState({}, document.title, urlLimpa);
+                localStorage.setItem('lcbasic_modo_hist', '1');
+                localStorage.setItem('lcbasic_historico', {json.dumps(hist_str)});
+                localStorage.setItem('lcbasic_nome_user', {json.dumps(st.session_state.nome_usuario)});
                 </script>
                 """,
                 height=0
             )
             st.rerun()
+        st.markdown('<div class="legenda-modo">lembra das conversas anteriores</div>', unsafe_allow_html=True)
+
+    with col_dir:
+        ativo_sem = not st.session_state.modo_historico
+        rotulo_sem = "🔒 App sem Histórico" if ativo_sem else "⚪ App sem Histórico"
+        if st.button(rotulo_sem, use_container_width=True, type="primary" if ativo_sem else "secondary"):
+            st.session_state.modo_historico = False
+            st.session_state.mensagens = [MENSAGEM_INICIAL]
+            st.session_state.nome_usuario = ""
+            st.session_state.ultimo_audio_id = None
+            st.session_state.ultima_foto_id = None
+            st.session_state.painel_ativo = None
+            st.query_params["m"] = "0"
+            if "h" in st.query_params:
+                del st.query_params["h"]
+            if "n" in st.query_params:
+                del st.query_params["n"]
+            components.html(
+                """
+                <script>
+                localStorage.setItem('lcbasic_modo_hist', '0');
+                localStorage.removeItem('lcbasic_historico');
+                localStorage.removeItem('lcbasic_nome_user');
+                </script>
+                """,
+                height=0
+            )
+            st.rerun()
+        st.markdown('<div class="legenda-modo">esquece das conversas ao sair do app</div>', unsafe_allow_html=True)
 
 # ==============================================================================
 # ÁREA PRINCIPAL DE CONVERSA (COM ÂNCORA REAL NO INÍCIO DA ÚLTIMA RESPOSTA)
@@ -588,7 +651,7 @@ if texto_para_exibir:
             trechos_relevantes = triagem_inteligente_local(consulta_triagem)
 
             historico_texto = "\n".join(
-                [f"{'Usuário' if m['role']=='user' else 'Luca'}: {m['content']}" for m in st.session_state.mensagens[-6:]]
+                [f"{'Usuário' if m['role']=='user' else 'Luca'}: {m['content']}" for m in st.session_state.mensagens[-8:]]
             )
 
             if audio_para_enviar:
@@ -618,6 +681,13 @@ if texto_para_exibir:
 
             texto_limpo = extrair_interface_usuario(resposta_bruta or "")
             st.session_state.mensagens.append({"role": "assistant", "content": texto_limpo})
+
+            if st.session_state.modo_historico:
+                hist_resumido = json.dumps(st.session_state.mensagens[-12:], ensure_ascii=False)
+                st.query_params["h"] = hist_resumido
+                if st.session_state.nome_usuario:
+                    st.query_params["n"] = st.session_state.nome_usuario
+
             st.session_state.rolar_para_inicio = True
             st.rerun()
 
@@ -626,8 +696,21 @@ if texto_para_exibir:
             st.error(f"Não foi possível conectar com {provedor_curto}. Verifique se sua chave tem cota ativa ou tente enviar novamente.")
 
 # ==============================================================================
-# ROLA PARA O INÍCIO DA RESPOSTA E FECHA O TECLADO APÓS RENDERIZAR A TELA
+# SALVA HISTÓRICO LOCAL NO APARELHO E ROLA PARA O INÍCIO DA RESPOSTA
 # ==============================================================================
+if st.session_state.modo_historico and len(st.session_state.mensagens) > 1:
+    hist_local_json = json.dumps(st.session_state.mensagens[-12:], ensure_ascii=False)
+    components.html(
+        f"""
+        <script>
+        localStorage.setItem('lcbasic_modo_hist', '1');
+        localStorage.setItem('lcbasic_historico', {json.dumps(hist_local_json)});
+        localStorage.setItem('lcbasic_nome_user', {json.dumps(st.session_state.nome_usuario)});
+        </script>
+        """,
+        height=0
+    )
+
 if st.session_state.rolar_para_inicio:
     st.session_state.rolar_para_inicio = False
     components.html(
@@ -650,8 +733,6 @@ if st.session_state.rolar_para_inicio:
         """,
         height=0
     )
-
-
 
 
 
