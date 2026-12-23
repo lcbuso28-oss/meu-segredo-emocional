@@ -1,4 +1,3 @@
-
 import os
 import re
 import json
@@ -9,7 +8,7 @@ from openai import OpenAI
 from anthropic import Anthropic
 
 # ==============================================================================
-# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (PADRÃO GOOGLE GEMINI)
+# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (CÁPSULA ESTILO GOOGLE)
 # ==============================================================================
 st.set_page_config(
     page_title="Meu Segredo Emocional",
@@ -23,17 +22,31 @@ st.markdown("""
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
     header {visibility: hidden;}
-    .block-container {padding-top: 1rem; padding-bottom: 6.5rem;}
+    .block-container {padding-top: 0.8rem; padding-bottom: 6.5rem;}
+
+    /* Impede que os botões empilhem verticalmente no celular */
+    div[data-testid="stHorizontalBlock"] {
+        flex-wrap: nowrap !important;
+        gap: 0.35rem !important;
+    }
+    div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
+        min-width: 0 !important;
+        flex: 1 1 auto !important;
+    }
+
+    /* Estiliza o rodapé como cápsula limpa igual ao Google */
     div[data-testid="stBottomBlockContainer"] {
-        padding-top: 0.4rem !important;
-        padding-bottom: 0.6rem !important;
+        padding: 0.4rem 0.6rem 0.6rem 0.6rem !important;
         background-color: var(--background-color);
+        border-top: 1px solid rgba(128, 128, 128, 0.15);
     }
     div[data-testid="stBottomBlockContainer"] button {
-        padding: 0.25rem 0.35rem !important;
-        font-size: 0.9rem !important;
-        border-radius: 18px !important;
+        border-radius: 999px !important;
+        padding: 0.2rem 0.4rem !important;
         min-height: 2.2rem !important;
+        height: 2.2rem !important;
+        font-size: 0.95rem !important;
+        border: 1px solid rgba(128, 128, 128, 0.25) !important;
     }
     </style>
 """, unsafe_allow_html=True)
@@ -99,7 +112,6 @@ def carregar_bornes_fixos():
     return bornes
 
 conteudo_bornes = carregar_bornes_fixos()
-
 def triagem_inteligente_local(pergunta_usuario):
     blocos_candidatos = []
     for num_b in (1, 2, 5, 6, 7):
@@ -205,7 +217,7 @@ if "ultimo_audio_id" not in st.session_state:
 if "ultima_foto_id" not in st.session_state:
     st.session_state.ultima_foto_id = None
 if "modo_midia" not in st.session_state:
-    st.session_state.modo_midia = None  # None, "mic" ou "cam"
+    st.session_state.modo_midia = None  # None, "mic", "cam" ou "tools"
 
 chave_url = st.query_params.get("k", "")
 prov_url = st.query_params.get("p", "")
@@ -281,7 +293,7 @@ if not st.session_state.api_key_usuario:
 # ==============================================================================
 MENSAGEM_INICIAL = {
     "role": "assistant",
-    "content": "Olá. Este é um espaço seguro: sair do app apaga todo o histórico. Escreva abaixo ou use a **📷 câmera** e o **🎤 microfone** ao lado."
+    "content": "Olá. Este é um espaço seguro: sair do app apaga todo o histórico. Escreva abaixo ou use os ícones de **📷 câmera** e **🎤 voz**."
 }
 
 if "mensagens" not in st.session_state:
@@ -294,7 +306,7 @@ for msg in st.session_state.mensagens:
 container_resposta = st.container()
 
 # ==============================================================================
-# BARRA INFERIOR PADRÃO GOOGLE (TEXTO + CÂMERA + MIC | FERRAMENTAS EMBAIXO)
+# BARRA INFERIOR COMPACTA ESTILO GOOGLE (1 ÚNICA LINHA DE ÍCONES)
 # ==============================================================================
 audio_gravado = None
 foto_capturada = None
@@ -304,46 +316,14 @@ if st.session_state.modo_midia == "mic":
 elif st.session_state.modo_midia == "cam":
     foto_capturada = st.camera_input("Aponte a câmera e toque para capturar")
 
-# Linha 1: Caixa de texto à esquerda + Câmera e Microfone lado a lado à direita
-col_texto, col_cam, col_mic = st.columns([4.6, 0.7, 0.7])
-with col_texto:
-    texto_digitado = st.chat_input("Conta aqui o que você está percebendo...")
-with col_cam:
-    icone_cam = "✖️" if st.session_state.modo_midia == "cam" else "📷"
-    if st.button(icone_cam, use_container_width=True, help="Abrir câmera"):
-        st.session_state.modo_midia = None if st.session_state.modo_midia == "cam" else "cam"
-        st.rerun()
-with col_mic:
-    icone_mic = "✖️" if st.session_state.modo_midia == "mic" else "🎤"
-    if st.button(icone_mic, use_container_width=True, help="Falar por voz"):
-        st.session_state.modo_midia = None if st.session_state.modo_midia == "mic" else "mic"
-        st.rerun()
+# Linha 1: Caixa de texto limpa (igual à foto 2)
+texto_digitado = st.chat_input("Conta aqui o que você está percebendo...")
 
-# Linha 2: Barra modular de ferramentas abaixo da escrita (pronta para Mesa Parental)
-f1, f2, f3 = st.columns([1.4, 1.2, 1.2])
-with f1:
-    if st.button("🆘 Esfriar", use_container_width=True):
-        roteiro_calma = (
-            "**Pare por 30 segundos antes de decidir ou responder qualquer coisa:**\n\n"
-            "1. **Solte os dentes:** Desencoste os dentes de cima dos de baixo e repouse a língua suavemente no céu da boca.\n"
-            "2. **Apoie os pés:** Sinta as duas solas dos pés firmes no chão horizontal.\n"
-            "3. **Abra o olhar:** Suavize os olhos e enxergue o ambiente inteiro ao seu redor na luz presente.\n"
-            "4. **Dois Suspiros Duplos:** Puxe o ar pelo nariz, dê mais uma puxada curta sem soltar, e sopre bem devagar pela boca. Repita mais uma vez.\n\n"
-            "Quando o peito baixar um pouco, me diga o que mudou aí no corpo."
-        )
-        st.session_state.mensagens.append({"role": "assistant", "content": roteiro_calma})
-        st.rerun()
+# Linha 2: Fileira horizontal única (nunca empilha no celular!)
+b_plus, b_esfriar, b_limpar, b_cam, b_mic = st.columns([1, 1.3, 1, 1, 1])
 
-with f2:
-    if st.button("🗑️ Limpar", use_container_width=True):
-        st.session_state.mensagens = [MENSAGEM_INICIAL]
-        st.session_state.ultimo_audio_id = None
-        st.session_state.ultima_foto_id = None
-        st.session_state.modo_midia = None
-        st.rerun()
-
-with f3:
-    if st.button("🔑 Chave", use_container_width=True):
+with b_plus:
+    if st.button("🔑", use_container_width=True, help="Trocar Chave de API"):
         st.session_state.api_key_usuario = ""
         st.query_params.clear()
         components.html(
@@ -357,6 +337,39 @@ with f3:
             """,
             height=0
         )
+        st.rerun()
+
+with b_esfriar:
+    if st.button("🆘 Esfriar", use_container_width=True, help="Pausa física imediata"):
+        roteiro_calma = (
+            "**Pare por 30 segundos antes de decidir ou responder qualquer coisa:**\n\n"
+            "1. **Solte os dentes:** Desencoste os dentes de cima dos de baixo e repouse a língua suavemente no céu da boca.\n"
+            "2. **Apoie os pés:** Sinta as duas solas dos pés firmes no chão horizontal.\n"
+            "3. **Abra o olhar:** Suavize os olhos e enxergue o ambiente inteiro ao seu redor na luz presente.\n"
+            "4. **Dois Suspiros Duplos:** Puxe o ar pelo nariz, dê mais uma puxada curta sem soltar, e sopre bem devagar pela boca. Repita mais uma vez.\n\n"
+            "Quando o peito baixar um pouco, me diga o que mudou aí no corpo."
+        )
+        st.session_state.mensagens.append({"role": "assistant", "content": roteiro_calma})
+        st.rerun()
+
+with b_limpar:
+    if st.button("🗑️", use_container_width=True, help="Apagar conversa agora"):
+        st.session_state.mensagens = [MENSAGEM_INICIAL]
+        st.session_state.ultimo_audio_id = None
+        st.session_state.ultima_foto_id = None
+        st.session_state.modo_midia = None
+        st.rerun()
+
+with b_cam:
+    icone_cam = "✖️" if st.session_state.modo_midia == "cam" else "📷"
+    if st.button(icone_cam, use_container_width=True, help="Câmera"):
+        st.session_state.modo_midia = None if st.session_state.modo_midia == "cam" else "cam"
+        st.rerun()
+
+with b_mic:
+    icone_mic = "✖️" if st.session_state.modo_midia == "mic" else "🎤"
+    if st.button(icone_mic, use_container_width=True, help="Falar por voz"):
+        st.session_state.modo_midia = None if st.session_state.modo_midia == "mic" else "mic"
         st.rerun()
 
 # ==============================================================================
@@ -477,6 +490,22 @@ if texto_para_exibir:
                 except Exception:
                     provedor_curto = st.session_state.provedor_escolhido.split(" (")[0]
                     st.error(f"Não foi possível conectar com {provedor_curto}. Verifique se sua chave tem cota ativa ou tente enviar novamente.")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
