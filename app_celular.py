@@ -1,6 +1,8 @@
 
 
 
+
+
 import os
 import re
 import json
@@ -11,7 +13,7 @@ from openai import OpenAI
 from anthropic import Anthropic
 
 # ==============================================================================
-# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (FERRAMENTAS NO TOPO + CAIXA ÚNICA)
+# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (COROA NO TOPO + CAIXA ÚNICA)
 # ==============================================================================
 st.set_page_config(
     page_title="Meu Segredo Emocional",
@@ -26,8 +28,19 @@ st.markdown("""
         visibility: hidden !important;
         display: none !important;
     }
+
+    /* Move a coroa vermelha do Streamlit do rodapé para o canto superior direito */
+    div[class*="viewerBadge"], a[class*="viewerBadge"], div[data-testid="stStatusWidget"] {
+        top: 0.35rem !important;
+        bottom: auto !important;
+        right: 0.4rem !important;
+        transform: scale(0.75) !important;
+        transform-origin: top right !important;
+        z-index: 9999 !important;
+    }
+
     .block-container {
-        padding-top: 0.8rem;
+        padding-top: 1.8rem;
         padding-bottom: 1.5rem;
     }
 
@@ -530,7 +543,6 @@ if st.session_state.rolar_para_inicio:
         """,
         height=0
     )
-
 
 
 
