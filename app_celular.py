@@ -1,4 +1,6 @@
 
+
+
 import os
 import re
 import json
@@ -9,7 +11,7 @@ from openai import OpenAI
 from anthropic import Anthropic
 
 # ==============================================================================
-# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (CÁPSULA COMPACTA ESTILO GOOGLE)
+# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (FERRAMENTAS NO TOPO + CAIXA ÚNICA)
 # ==============================================================================
 st.set_page_config(
     page_title="Meu Segredo Emocional",
@@ -26,29 +28,56 @@ st.markdown("""
     }
     .block-container {
         padding-top: 0.8rem;
-        padding-bottom: 6rem;
+        padding-bottom: 1.5rem;
     }
 
-    /* Força os 5 botões a caberem lado a lado dentro da largura do celular */
+    /* Mantém todos os botões horizontais lado a lado no celular sem empilhar */
     div[data-testid="stHorizontalBlock"] {
         flex-wrap: nowrap !important;
-        gap: 0.25rem !important;
-        width: 100% !important;
+        gap: 0.35rem !important;
+        align-items: center !important;
     }
     div[data-testid="stHorizontalBlock"] > div {
         min-width: 0 !important;
-        flex: 1 1 0px !important;
-        width: auto !important;
     }
-    div[data-testid="stHorizontalBlock"] button {
-        width: 100% !important;
-        min-width: 0 !important;
-        padding: 0.2rem 0.1rem !important;
+
+    /* Caixa de ferramentas compacta no alto */
+    div[data-testid="stVerticalBlockBorderWrapper"] {
+        border-radius: 16px !important;
+        padding: 0.35rem 0.5rem !important;
+        margin-bottom: 0.6rem !important;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"] button {
+        border-radius: 999px !important;
+        height: 2.1rem !important;
+        min-height: 2.1rem !important;
+        padding: 0 0.3rem !important;
         font-size: 0.85rem !important;
+        white-space: nowrap !important;
+    }
+
+    /* Estiliza o formulário inferior como a caixa única de 2 linhas */
+    div[data-testid="stForm"] {
+        border: 1px solid rgba(128, 128, 128, 0.35) !important;
+        border-radius: 22px !important;
+        padding: 0.5rem 0.65rem 0.45rem 0.65rem !important;
+        background-color: var(--secondary-background-color) !important;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.06) !important;
+    }
+    div[data-testid="stForm"] textarea {
+        border: none !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        padding: 0.2rem 0.2rem !important;
+        font-size: 1rem !important;
+        min-height: 2.4rem !important;
+    }
+    div[data-testid="stForm"] button {
         border-radius: 999px !important;
         height: 2.2rem !important;
-        white-space: nowrap !important;
-        border: 1px solid rgba(128, 128, 128, 0.25) !important;
+        min-height: 2.2rem !important;
+        padding: 0 0.4rem !important;
+        font-size: 1rem !important;
     }
     </style>
 """, unsafe_allow_html=True)
@@ -205,7 +234,7 @@ def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_fina
         return resp.choices[0].message.content
 
 # ==============================================================================
-# TELA DE ENTRADA E ATIVAÇÃO MULTI-IA (COM MEMÓRIA NO APARELHO)
+# CABEÇALHO E ATIVAÇÃO MULTI-IA (COM MEMÓRIA NO APARELHO)
 # ==============================================================================
 st.title("🔒 Meu Segredo Emocional")
 st.caption("Conversa segura - sair do app apaga histórico")
@@ -218,8 +247,10 @@ if "ultimo_audio_id" not in st.session_state:
     st.session_state.ultimo_audio_id = None
 if "ultima_foto_id" not in st.session_state:
     st.session_state.ultima_foto_id = None
-if "modo_midia" not in st.session_state:
-    st.session_state.modo_midia = None
+if "painel_ativo" not in st.session_state:
+    st.session_state.painel_ativo = None  # None, "mic" ou "cam"
+if "rolar_para_inicio" not in st.session_state:
+    st.session_state.rolar_para_inicio = False
 
 chave_url = st.query_params.get("k", "")
 prov_url = st.query_params.get("p", "")
@@ -291,88 +322,103 @@ if not st.session_state.api_key_usuario:
         """)
     st.stop()
 # ==============================================================================
-# ÁREA PRINCIPAL DE CONVERSA (TELA INTEIRA LIMPA)
+# CAIXA ÚNICA DE FERRAMENTAS NO ALTO DO CHAT (PRONTA PARA NOVOS MÓDULOS)
 # ==============================================================================
 MENSAGEM_INICIAL = {
     "role": "assistant",
-    "content": "Olá. Este é um espaço seguro: sair do app apaga todo o histórico. Escreva abaixo ou use os ícones de **📷 câmera** e **🎤 voz**."
+    "content": "Olá. Este é um espaço seguro: sair do app apaga todo o histórico. Escreva abaixo ou use o **🎤 microfone** e a **📷 câmera**."
 }
 
 if "mensagens" not in st.session_state:
     st.session_state.mensagens = [MENSAGEM_INICIAL]
 
-for msg in st.session_state.mensagens:
+with st.container(border=True):
+    f1, f2, f3 = st.columns([1.2, 1.1, 1.1])
+    with f1:
+        if st.button("🆘 Esfriar", use_container_width=True, help="Pausa física imediata"):
+            roteiro_calma = (
+                "**Pare por 30 segundos antes de decidir ou responder qualquer coisa:**\n\n"
+                "1. **Solte os dentes:** Desencoste os dentes de cima dos de baixo e repouse a língua suavemente no céu da boca.\n"
+                "2. **Apoie os pés:** Sinta as duas solas dos pés firmes no chão horizontal.\n"
+                "3. **Abra o olhar:** Suavize os olhos e enxergue o ambiente inteiro ao seu redor na luz presente.\n"
+                "4. **Dois Suspiros Duplos:** Puxe o ar pelo nariz, dê mais uma puxada curta sem soltar, e sopre bem devagar pela boca. Repita mais uma vez.\n\n"
+                "Quando o peito baixar um pouco, me diga o que mudou aí no corpo."
+            )
+            st.session_state.mensagens.append({"role": "assistant", "content": roteiro_calma})
+            st.session_state.painel_ativo = None
+            st.session_state.rolar_para_inicio = True
+            st.rerun()
+    with f2:
+        if st.button("🗑️ Limpar", use_container_width=True, help="Apagar conversa agora"):
+            st.session_state.mensagens = [MENSAGEM_INICIAL]
+            st.session_state.ultimo_audio_id = None
+            st.session_state.ultima_foto_id = None
+            st.session_state.painel_ativo = None
+            st.rerun()
+    with f3:
+        if st.button("🔑 Chave", use_container_width=True, help="Trocar Chave de API"):
+            st.session_state.api_key_usuario = ""
+            st.session_state.painel_ativo = None
+            st.query_params.clear()
+            components.html(
+                """
+                <script>
+                localStorage.removeItem('lcbasic_api_key');
+                localStorage.removeItem('lcbasic_provedor');
+                const urlLimpa = window.parent.location.origin + window.parent.location.pathname;
+                window.parent.history.replaceState({}, document.title, urlLimpa);
+                </script>
+                """,
+                height=0
+            )
+            st.rerun()
+
+# ==============================================================================
+# ÁREA PRINCIPAL DE CONVERSA (COM ÂNCORA REAL NO INÍCIO DA ÚLTIMA RESPOSTA)
+# ==============================================================================
+total_msgs = len(st.session_state.mensagens)
+for idx, msg in enumerate(st.session_state.mensagens):
+    if idx == total_msgs - 1 and msg["role"] == "assistant" and total_msgs > 1:
+        st.markdown('<div id="ancora-topo-resposta"></div>', unsafe_allow_html=True)
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-container_resposta = st.container()
-
 # ==============================================================================
-# BARRA INFERIOR COMPACTA ESTILO GOOGLE (5 BOTÕES LADO A LADO NA TELA)
+# PAINÉIS EXPANSÍVEIS ACIMA DA CAIXA DE ENTRADA (MICROFONE OU CÂMERA)
 # ==============================================================================
 audio_gravado = None
 foto_capturada = None
 
-if st.session_state.modo_midia == "mic":
-    audio_gravado = st.audio_input("Gravando voz direta (toque no quadrado para enviar)")
-elif st.session_state.modo_midia == "cam":
-    foto_capturada = st.camera_input("Aponte a câmera e toque para capturar")
+if st.session_state.painel_ativo == "mic":
+    audio_gravado = st.audio_input("🎤 Gravando voz direta (toque no quadrado para enviar)")
+elif st.session_state.painel_ativo == "cam":
+    foto_capturada = st.camera_input("📷 Aponte a câmera e toque para capturar")
 
-# Linha 1: Caixa de texto limpa
-texto_digitado = st.chat_input("Conta aqui o que você está percebendo...")
+# ==============================================================================
+# CAIXA ÚNICA DE DUAS LINHAS (ESCRITA EM CIMA + [🎤] [📷] [⬆️] EMBAIXO)
+# ==============================================================================
+with st.form("caixa_unica_chat", clear_on_submit=True):
+    texto_digitado = st.text_area(
+        "Mensagem",
+        placeholder="Conta aqui o que você está percebendo...",
+        label_visibility="collapsed",
+        height=68
+    )
 
-# Linha 2: 5 botões iguais lado a lado (cabem 100% na largura do celular)
-b_plus, b_esfriar, b_limpar, b_cam, b_mic = st.columns([1, 1, 1, 1, 1])
+    c_espaco, c_mic, c_cam, c_env = st.columns([3.7, 1.1, 1.1, 1.1])
+    with c_mic:
+        clicou_mic = st.form_submit_button("🎤", use_container_width=True)
+    with c_cam:
+        clicou_cam = st.form_submit_button("📷", use_container_width=True)
+    with c_env:
+        clicou_enviar = st.form_submit_button("⬆️", use_container_width=True)
 
-with b_plus:
-    if st.button("🔑", use_container_width=True, help="Trocar Chave de API"):
-        st.session_state.api_key_usuario = ""
-        st.query_params.clear()
-        components.html(
-            """
-            <script>
-            localStorage.removeItem('lcbasic_api_key');
-            localStorage.removeItem('lcbasic_provedor');
-            const urlLimpa = window.parent.location.origin + window.parent.location.pathname;
-            window.parent.history.replaceState({}, document.title, urlLimpa);
-            </script>
-            """,
-            height=0
-        )
-        st.rerun()
-
-with b_esfriar:
-    if st.button("🆘 Pausa", use_container_width=True, help="Pausa física imediata"):
-        roteiro_calma = (
-            "**Pare por 30 segundos antes de decidir ou responder qualquer coisa:**\n\n"
-            "1. **Solte os dentes:** Desencoste os dentes de cima dos de baixo e repouse a língua suavemente no céu da boca.\n"
-            "2. **Apoie os pés:** Sinta as duas solas dos pés firmes no chão horizontal.\n"
-            "3. **Abra o olhar:** Suavize os olhos e enxergue o ambiente inteiro ao seu redor na luz presente.\n"
-            "4. **Dois Suspiros Duplos:** Puxe o ar pelo nariz, dê mais uma puxada curta sem soltar, e sopre bem devagar pela boca. Repita mais uma vez.\n\n"
-            "Quando o peito baixar um pouco, me diga o que mudou aí no corpo."
-        )
-        st.session_state.mensagens.append({"role": "assistant", "content": roteiro_calma})
-        st.rerun()
-
-with b_limpar:
-    if st.button("🗑️", use_container_width=True, help="Apagar conversa agora"):
-        st.session_state.mensagens = [MENSAGEM_INICIAL]
-        st.session_state.ultimo_audio_id = None
-        st.session_state.ultima_foto_id = None
-        st.session_state.modo_midia = None
-        st.rerun()
-
-with b_cam:
-    icone_cam = "✖️" if st.session_state.modo_midia == "cam" else "📷"
-    if st.button(icone_cam, use_container_width=True, help="Câmera"):
-        st.session_state.modo_midia = None if st.session_state.modo_midia == "cam" else "cam"
-        st.rerun()
-
-with b_mic:
-    icone_mic = "✖️" if st.session_state.modo_midia == "mic" else "🎤"
-    if st.button(icone_mic, use_container_width=True, help="Falar por voz"):
-        st.session_state.modo_midia = None if st.session_state.modo_midia == "mic" else "mic"
-        st.rerun()
+if clicou_mic:
+    st.session_state.painel_ativo = None if st.session_state.painel_ativo == "mic" else "mic"
+    st.rerun()
+if clicou_cam:
+    st.session_state.painel_ativo = None if st.session_state.painel_ativo == "cam" else "cam"
+    st.rerun()
 
 # ==============================================================================
 # PROCESSAMENTO DA ENTRADA (VOZ, CÂMERA OU TEXTO)
@@ -386,7 +432,7 @@ if audio_gravado is not None:
     hash_atual = hash(bytes_atuais)
     if hash_atual != st.session_state.ultimo_audio_id:
         st.session_state.ultimo_audio_id = hash_atual
-        st.session_state.modo_midia = None
+        st.session_state.painel_ativo = None
         cfg_atual = PROVEDORES[st.session_state.provedor_escolhido]
         if cfg_atual["aceita_multimodal"]:
             audio_para_enviar = bytes_atuais
@@ -399,7 +445,7 @@ if foto_capturada is not None:
     hash_foto = hash(bytes_foto)
     if hash_foto != st.session_state.ultima_foto_id:
         st.session_state.ultima_foto_id = hash_foto
-        st.session_state.modo_midia = None
+        st.session_state.painel_ativo = None
         cfg_atual = PROVEDORES[st.session_state.provedor_escolhido]
         if cfg_atual["aceita_multimodal"]:
             imagem_para_enviar = bytes_foto
@@ -407,50 +453,32 @@ if foto_capturada is not None:
         else:
             st.warning("Para envio de imagem pela câmera, selecione Google Gemini ou ChatGPT.")
 
-if texto_digitado:
-    texto_para_exibir = texto_digitado
+if clicou_enviar and texto_digitado and texto_digitado.strip():
+    texto_para_exibir = texto_digitado.strip()
 
 if texto_para_exibir:
-    components.html(
-        """
-        <script>
-        const doc = window.parent.document;
-        if (doc.activeElement) { doc.activeElement.blur(); }
-        doc.querySelectorAll('textarea, input').forEach(el => el.blur());
-        </script>
-        """,
-        height=0
-    )
+    st.session_state.mensagens.append({"role": "user", "content": texto_para_exibir})
+    with st.spinner("Observando com calma..."):
+        try:
+            regras_operacionais = conteudo_bornes.get("3", "").strip()
+            if conteudo_bornes.get("4", "").strip():
+                regras_operacionais += "\n\n[DIRETRIZES COMPLEMENTARES]\n" + conteudo_bornes["4"].strip()
 
-    with container_resposta:
-        st.session_state.mensagens.append({"role": "user", "content": texto_para_exibir})
-        with st.chat_message("user"):
-            st.markdown(texto_para_exibir)
+            consulta_triagem = "" if (audio_para_enviar or imagem_para_enviar) else texto_para_exibir
+            trechos_relevantes = triagem_inteligente_local(consulta_triagem)
 
-        st.markdown('<div id="inicio-nova-resposta"></div>', unsafe_allow_html=True)
+            historico_texto = "\n".join(
+                [f"{'Usuário' if m['role']=='user' else 'Orientador'}: {m['content']}" for m in st.session_state.mensagens[-6:]]
+            )
 
-        with st.chat_message("assistant"):
-            with st.spinner("Observando com calma..."):
-                try:
-                    regras_operacionais = conteudo_bornes.get("3", "").strip()
-                    if conteudo_bornes.get("4", "").strip():
-                        regras_operacionais += "\n\n[DIRETRIZES COMPLEMENTARES]\n" + conteudo_bornes["4"].strip()
+            if audio_para_enviar:
+                entrada_descrita = "O usuário enviou um áudio de voz agora. Ouça com atenção o que ele falou e responda seguindo rigorosamente as regras operacionais."
+            elif imagem_para_enviar:
+                entrada_descrita = "O usuário enviou uma foto pela câmera agora. Observe com calma o que aparece na imagem e responda seguindo rigorosamente as regras operacionais."
+            else:
+                entrada_descrita = texto_para_exibir
 
-                    consulta_triagem = "" if (audio_para_enviar or imagem_para_enviar) else texto_para_exibir
-                    trechos_relevantes = triagem_inteligente_local(consulta_triagem)
-
-                    historico_texto = "\n".join(
-                        [f"{'Usuário' if m['role']=='user' else 'Orientador'}: {m['content']}" for m in st.session_state.mensagens[-6:]]
-                    )
-
-                    if audio_para_enviar:
-                        entrada_descrita = "O usuário enviou um áudio de voz agora. Ouça com atenção o que ele falou e responda seguindo rigorosamente as regras operacionais."
-                    elif imagem_para_enviar:
-                        entrada_descrita = "O usuário enviou uma foto pela câmera agora. Observe com calma o que aparece na imagem e responda seguindo rigorosamente as regras operacionais."
-                    else:
-                        entrada_descrita = texto_para_exibir
-
-                    prompt_final = f"""[TRECHOS SELECIONADOS DO ACERVO]
+            prompt_final = f"""[TRECHOS SELECIONADOS DO ACERVO]
 {trechos_relevantes}
 
 [HISTÓRICO RECENTE DA CONVERSA]
@@ -459,42 +487,49 @@ if texto_para_exibir:
 [ENTRADA ATUAL DO USUÁRIO]
 {entrada_descrita}
 """
-                    resposta_bruta = chamar_ia_universal(
-                        st.session_state.provedor_escolhido,
-                        st.session_state.api_key_usuario,
-                        regras_operacionais,
-                        prompt_final,
-                        audio_bytes=audio_para_enviar,
-                        imagem_bytes=imagem_para_enviar
-                    )
+            resposta_bruta = chamar_ia_universal(
+                st.session_state.provedor_escolhido,
+                st.session_state.api_key_usuario,
+                regras_operacionais,
+                prompt_final,
+                audio_bytes=audio_para_enviar,
+                imagem_bytes=imagem_para_enviar
+            )
 
-                    texto_limpo = extrair_interface_usuario(resposta_bruta or "")
-                    st.markdown(texto_limpo)
-                    st.session_state.mensagens.append({"role": "assistant", "content": texto_limpo})
+            texto_limpo = extrair_interface_usuario(resposta_bruta or "")
+            st.session_state.mensagens.append({"role": "assistant", "content": texto_limpo})
+            st.session_state.rolar_para_inicio = True
+            st.rerun()
 
-                    components.html(
-                        """
-                        <script>
-                        setTimeout(function() {
-                            const doc = window.parent.document;
-                            if (doc.activeElement) { doc.activeElement.blur(); }
-                            doc.querySelectorAll('textarea, input').forEach(el => el.blur());
-                            const alvo = doc.getElementById('inicio-nova-resposta');
-                            if (alvo) {
-                                alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                            }
-                        }, 200);
-                        </script>
-                        """,
-                        height=0
-                    )
+        except Exception:
+            provedor_curto = st.session_state.provedor_escolhido.split(" (")[0]
+            st.error(f"Não foi possível conectar com {provedor_curto}. Verifique se sua chave tem cota ativa ou tente enviar novamente.")
 
-                except Exception:
-                    provedor_curto = st.session_state.provedor_escolhido.split(" (")[0]
-                    st.error(f"Não foi possível conectar com {provedor_curto}. Verifique se sua chave tem cota ativa ou tente enviar novamente.")
-
-
-
+# ==============================================================================
+# ROLA PARA O INÍCIO DA RESPOSTA E FECHA O TECLADO APÓS RENDERIZAR A TELA
+# ==============================================================================
+if st.session_state.rolar_para_inicio:
+    st.session_state.rolar_para_inicio = False
+    components.html(
+        """
+        <script>
+        setTimeout(function() {
+            const doc = window.parent.document;
+            if (doc.activeElement) { doc.activeElement.blur(); }
+            doc.querySelectorAll('textarea, input').forEach(el => el.blur());
+            const ancora = doc.getElementById('ancora-topo-resposta');
+            const container = doc.querySelector('[data-testid="stAppViewContainer"]') || doc.querySelector('section.main');
+            if (ancora && container) {
+                const posTop = ancora.getBoundingClientRect().top + container.scrollTop - 24;
+                container.scrollTo({ top: Math.max(0, posTop), behavior: 'smooth' });
+            } else if (ancora) {
+                ancora.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }, 350);
+        </script>
+        """,
+        height=0
+    )
 
 
 
