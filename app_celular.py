@@ -625,6 +625,26 @@ if st.session_state.rolar_para_inicio:
                 ancora.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
         }, 350);
+        // Move a coroa vermelha e o bonequinho verde para trás da barra branca fixa do topo
+        function esconderSeloStreamlit() {
+            const doc = window.parent.document;
+            const todos = doc.querySelectorAll('div, a');
+            todos.forEach(el => {
+                const st = window.parent.getComputedStyle(el);
+                if (st.position === 'fixed' && (st.bottom === '0px' || parseInt(st.bottom) < 25) && (st.right === '0px' || parseInt(st.right) < 25)) {
+                    if (!el.classList.contains('barra-topo-fixa')) {
+                        el.style.setProperty('top', '0.3rem', 'important');
+                        el.style.setProperty('bottom', 'auto', 'important');
+                        el.style.setProperty('right', '0.4rem', 'important');
+                        el.style.setProperty('z-index', '1', 'important');
+                        el.style.setProperty('opacity', '0.01', 'important');
+                        el.style.setProperty('pointer-events', 'none', 'important');
+                    }
+                }
+            });
+        }
+        esconderSeloStreamlit();
+        setInterval(esconderSeloStreamlit, 1500);
         </script>
         """,
         height=0
