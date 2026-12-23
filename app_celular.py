@@ -1,6 +1,5 @@
 
 
-
 import os
 import re
 import json
@@ -121,7 +120,6 @@ def carregar_logo_b64():
     return ""
 
 LOGO_DATA_URI = carregar_logo_b64()
-
 H = "https://"
 PROVEDORES = {
     "Google Gemini (Grátis no AI Studio)": {
@@ -180,6 +178,7 @@ def carregar_bornes_fixos():
     return bornes
 
 conteudo_bornes = carregar_bornes_fixos()
+
 def triagem_inteligente_local(pergunta_usuario):
     blocos_candidatos = []
     for num_b in (1, 2, 5, 6, 7):
@@ -269,7 +268,6 @@ def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_fina
             temperature=0.35
         )
         return resp.choices[0].message.content
-
 # ==============================================================================
 # BARRA SUPERIOR FIXA NO ALTO (LOGOTIPO NO LUGAR DO CADEADO + TÍTULO PRESO)
 # ==============================================================================
@@ -356,7 +354,6 @@ if not st.session_state.api_key_usuario:
         if len(chave_limpa) > 15:
             st.session_state.provedor_escolhido = provedor_sel
             st.session_state.api_key_usuario = chave_limpa
-            st.query_params["embed"] = "true"
             st.query_params["k"] = chave_limpa
             st.query_params["p"] = provedor_sel
             components.html(
@@ -421,7 +418,6 @@ with st.container(border=True):
             st.session_state.api_key_usuario = ""
             st.session_state.painel_ativo = None
             st.query_params.clear()
-            st.query_params["embed"] = "true"
             components.html(
                 """
                 <script>
@@ -587,7 +583,7 @@ if st.session_state.rolar_para_inicio:
             } else if (ancora) {
                 ancora.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
-        }, 350);
+       }, 350);
         </script>
         """,
         height=0
