@@ -1,6 +1,5 @@
 
 
-
 import os
 import re
 import json
@@ -11,7 +10,7 @@ from openai import OpenAI
 from anthropic import Anthropic
 
 # ==============================================================================
-# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (LOGO NO TOPO + CAIXA ÚNICA)
+# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (BARRA FIXA REAL NO TOPO)
 # ==============================================================================
 st.set_page_config(
     page_title="Meu Segredo Emocional",
@@ -22,18 +21,10 @@ st.set_page_config(
 
 st.markdown("""
     <style>
-    #MainMenu, footer, header, .stDeployButton, div[data-testid="stToolbar"] {
+    #MainMenu, footer, header, .stDeployButton, div[data-testid="stToolbar"],
+    div[data-testid="stDecoration"], div[data-testid="stStatusWidget"] {
         visibility: hidden !important;
         display: none !important;
-    }
-
-    /* Esconde qualquer selo residual do Streamlit caso carregue antes do embed */
-    div[class*="viewerBadge"], a[class*="viewerBadge"], div[data-testid="stStatusWidget"],
-    div[class*="_container_"][class*="_gzau3_"], div[class*="profileContainer"] {
-        display: none !important;
-        visibility: hidden !important;
-        opacity: 0 !important;
-        pointer-events: none !important;
     }
 
     /* Esconde a dica "Press Ctrl+Enter to submit form" */
@@ -41,20 +32,24 @@ st.markdown("""
         display: none !important;
     }
 
-    .block-container {
-        padding-top: 0.4rem !important;
-        padding-bottom: 1.5rem !important;
+    /* Barra superior REALMENTE FIXA no alto da tela do celular */
+    .barra-topo-fixa {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        width: 100% !important;
+        z-index: 99999 !important;
+        background-color: var(--background-color) !important;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.2) !important;
+        padding: 0.55rem 0.9rem 0.5rem 0.9rem !important;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.05) !important;
     }
 
-    /* Barra superior presa no alto da tela ao rolar a conversa */
-    .topo-fixo-app {
-        position: sticky;
-        top: 0;
-        z-index: 999;
-        background-color: var(--background-color);
-        padding: 0.45rem 0 0.35rem 0;
-        border-bottom: 1px solid rgba(128, 128, 128, 0.15);
-        margin-bottom: 0.4rem;
+    /* Empurra o conteúdo para baixo da barra fixa no alto e dá folga no rodapé */
+    .block-container {
+        padding-top: 4.6rem !important;
+        padding-bottom: 3.5rem !important;
     }
 
     /* Mantém todos os botões horizontais lado a lado no celular sem empilhar */
@@ -270,19 +265,19 @@ def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_fina
         )
         return resp.choices[0].message.content
 # ==============================================================================
-# BARRA SUPERIOR FIXA NO ALTO (LOGOTIPO ALINHADO NO TOPO + TÍTULO PRESO)
+# BARRA SUPERIOR FIXA REAL NO ALTO DA TELA (LOGOTIPO + TÍTULO PRESOS)
 # ==============================================================================
 logo_html = (
-    f'<img src="{LOGO_DATA_URI}" style="width:44px; height:44px; object-fit:contain; border-radius:50%; flex-shrink:0; margin-top:2px;" />'
+    f'<img src="{LOGO_DATA_URI}" style="width:42px; height:42px; object-fit:contain; border-radius:50%; flex-shrink:0;" />'
     if LOGO_DATA_URI else "🔒"
 )
 st.markdown(f"""
-    <div class="topo-fixo-app">
-        <div style="display:flex; align-items:flex-start; justify-content:flex-start; gap:10px;">
+    <div class="barra-topo-fixa">
+        <div style="max-width:700px; margin:0 auto; display:flex; align-items:center; justify-content:flex-start; gap:10px;">
             {logo_html}
             <div>
-                <h2 style="margin:0; padding:0; font-size:1.3rem; line-height:1.15;">Meu Segredo Emocional</h2>
-                <p style="margin:0.2rem 0 0 0; font-size:0.78rem; opacity:0.75;">Conversa segura - sair do app apaga histórico</p>
+                <div style="font-weight:700; font-size:1.18rem; line-height:1.15;">Meu Segredo Emocional</div>
+                <div style="font-size:0.75rem; opacity:0.75; margin-top:2px;">Conversa segura - sair do app apaga histórico</div>
             </div>
         </div>
     </div>
@@ -569,7 +564,7 @@ if st.session_state.rolar_para_inicio:
             const ancora = doc.getElementById('ancora-topo-resposta');
             const container = doc.querySelector('[data-testid="stAppViewContainer"]') || doc.querySelector('section.main');
             if (ancora && container) {
-                const posTop = ancora.getBoundingClientRect().top + container.scrollTop - 85;
+                const posTop = ancora.getBoundingClientRect().top + container.scrollTop - 95;
                 container.scrollTo({ top: Math.max(0, posTop), behavior: 'smooth' });
             } else if (ancora) {
                 ancora.scrollIntoView({ behavior: 'smooth', block: 'start' });
