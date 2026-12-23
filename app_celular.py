@@ -1,3 +1,4 @@
+
 import os
 import re
 import json
@@ -8,7 +9,7 @@ from openai import OpenAI
 from anthropic import Anthropic
 
 # ==============================================================================
-# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (CÁPSULA ESTILO GOOGLE)
+# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (CÁPSULA COMPACTA ESTILO GOOGLE)
 # ==============================================================================
 st.set_page_config(
     page_title="Meu Segredo Emocional",
@@ -19,33 +20,34 @@ st.set_page_config(
 
 st.markdown("""
     <style>
-    #MainMenu {visibility: hidden;}
-    footer {visibility: hidden;}
-    header {visibility: hidden;}
-    .block-container {padding-top: 0.8rem; padding-bottom: 6.5rem;}
+    #MainMenu, footer, header, .stDeployButton, div[data-testid="stToolbar"] {
+        visibility: hidden !important;
+        display: none !important;
+    }
+    .block-container {
+        padding-top: 0.8rem;
+        padding-bottom: 6rem;
+    }
 
-    /* Impede que os botões empilhem verticalmente no celular */
+    /* Força os 5 botões a caberem lado a lado dentro da largura do celular */
     div[data-testid="stHorizontalBlock"] {
         flex-wrap: nowrap !important;
-        gap: 0.35rem !important;
+        gap: 0.25rem !important;
+        width: 100% !important;
     }
-    div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
+    div[data-testid="stHorizontalBlock"] > div {
         min-width: 0 !important;
-        flex: 1 1 auto !important;
+        flex: 1 1 0px !important;
+        width: auto !important;
     }
-
-    /* Estiliza o rodapé como cápsula limpa igual ao Google */
-    div[data-testid="stBottomBlockContainer"] {
-        padding: 0.4rem 0.6rem 0.6rem 0.6rem !important;
-        background-color: var(--background-color);
-        border-top: 1px solid rgba(128, 128, 128, 0.15);
-    }
-    div[data-testid="stBottomBlockContainer"] button {
+    div[data-testid="stHorizontalBlock"] button {
+        width: 100% !important;
+        min-width: 0 !important;
+        padding: 0.2rem 0.1rem !important;
+        font-size: 0.85rem !important;
         border-radius: 999px !important;
-        padding: 0.2rem 0.4rem !important;
-        min-height: 2.2rem !important;
         height: 2.2rem !important;
-        font-size: 0.95rem !important;
+        white-space: nowrap !important;
         border: 1px solid rgba(128, 128, 128, 0.25) !important;
     }
     </style>
@@ -217,7 +219,7 @@ if "ultimo_audio_id" not in st.session_state:
 if "ultima_foto_id" not in st.session_state:
     st.session_state.ultima_foto_id = None
 if "modo_midia" not in st.session_state:
-    st.session_state.modo_midia = None  # None, "mic", "cam" ou "tools"
+    st.session_state.modo_midia = None
 
 chave_url = st.query_params.get("k", "")
 prov_url = st.query_params.get("p", "")
@@ -306,7 +308,7 @@ for msg in st.session_state.mensagens:
 container_resposta = st.container()
 
 # ==============================================================================
-# BARRA INFERIOR COMPACTA ESTILO GOOGLE (1 ÚNICA LINHA DE ÍCONES)
+# BARRA INFERIOR COMPACTA ESTILO GOOGLE (5 BOTÕES LADO A LADO NA TELA)
 # ==============================================================================
 audio_gravado = None
 foto_capturada = None
@@ -316,11 +318,11 @@ if st.session_state.modo_midia == "mic":
 elif st.session_state.modo_midia == "cam":
     foto_capturada = st.camera_input("Aponte a câmera e toque para capturar")
 
-# Linha 1: Caixa de texto limpa (igual à foto 2)
+# Linha 1: Caixa de texto limpa
 texto_digitado = st.chat_input("Conta aqui o que você está percebendo...")
 
-# Linha 2: Fileira horizontal única (nunca empilha no celular!)
-b_plus, b_esfriar, b_limpar, b_cam, b_mic = st.columns([1, 1.3, 1, 1, 1])
+# Linha 2: 5 botões iguais lado a lado (cabem 100% na largura do celular)
+b_plus, b_esfriar, b_limpar, b_cam, b_mic = st.columns([1, 1, 1, 1, 1])
 
 with b_plus:
     if st.button("🔑", use_container_width=True, help="Trocar Chave de API"):
@@ -340,7 +342,7 @@ with b_plus:
         st.rerun()
 
 with b_esfriar:
-    if st.button("🆘 Esfriar", use_container_width=True, help="Pausa física imediata"):
+    if st.button("🆘 Pausa", use_container_width=True, help="Pausa física imediata"):
         roteiro_calma = (
             "**Pare por 30 segundos antes de decidir ou responder qualquer coisa:**\n\n"
             "1. **Solte os dentes:** Desencoste os dentes de cima dos de baixo e repouse a língua suavemente no céu da boca.\n"
