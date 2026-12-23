@@ -1,3 +1,4 @@
+
 import os
 import re
 import json
@@ -172,7 +173,7 @@ def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_fina
         return resp.choices[0].message.content
 
 # ==============================================================================
-# TELA DE ENTRADA E ATIVAÇÃO MULTI-IA
+# TELA DE ENTRADA E ATIVAÇÃO MULTI-IA (COM MEMÓRIA NO APARELHO)
 # ==============================================================================
 st.title("🔒 Meu Segredo Emocional")
 st.caption("Conversa segura - sair do app apaga histórico")
@@ -184,8 +185,32 @@ if "provedor_escolhido" not in st.session_state:
 if "ultimo_audio_id" not in st.session_state:
     st.session_state.ultimo_audio_id = None
 
+chave_url = st.query_params.get("k", "")
+prov_url = st.query_params.get("p", "")
+
+if chave_url and not st.session_state.api_key_usuario:
+    st.session_state.api_key_usuario = chave_url
+    if prov_url in PROVEDORES:
+        st.session_state.provedor_escolhido = prov_url
+
+components.html(
+    """
+    <script>
+    const urlParams = new URLSearchParams(window.parent.location.search);
+    const chaveSalva = localStorage.getItem('lcbasic_api_key');
+    const provSalvo = localStorage.getItem('lcbasic_provedor');
+    if (chaveSalva && !urlParams.get('k')) {
+        urlParams.set('k', chaveSalva);
+        if (provSalvo) urlParams.set('p', provSalvo);
+        window.parent.location.search = urlParams.toString();
+    }
+    </script>
+    """,
+    height=0
+)
+
 if not st.session_state.api_key_usuario:
-    st.info("👋 **Modo de Testes Livre:** Escolha qual Inteligência Artificial você prefere usar e cole sua chave de acesso abaixo.")
+    st.info("👋 **Ativação Única:** Escolha sua Inteligência Artificial e cole sua chave. Ela ficará salva apenas neste celular; suas conversas continuam sendo apagadas ao sair.")
 
     provedor_sel = st.selectbox(
         "1. Escolha o seu provedor de IA:",
@@ -199,10 +224,22 @@ if not st.session_state.api_key_usuario:
         placeholder=f"Ex: {info_prov['prefixo']}..."
     )
 
-    if st.button("✅ Entrar e Começar a Conversar", use_container_width=True):
-        if len(chave_digitada.strip()) > 15:
+    if st.button("✅ Salvar Chave neste Celular e Entrar", use_container_width=True):
+        chave_limpa = chave_digitada.strip()
+        if len(chave_limpa) > 15:
             st.session_state.provedor_escolhido = provedor_sel
-            st.session_state.api_key_usuario = chave_digitada.strip()
+            st.session_state.api_key_usuario = chave_limpa
+            st.query_params["k"] = chave_limpa
+            st.query_params["p"] = provedor_sel
+            components.html(
+                f"""
+                <script>
+                localStorage.setItem('lcbasic_api_key', {json.dumps(chave_limpa)});
+                localStorage.setItem('lcbasic_provedor', {json.dumps(provedor_sel)});
+                </script>
+                """,
+                height=0
+            )
             st.rerun()
         else:
             st.error("Chave muito curta ou vazia. Copie o código completo gerado pelo provedor.")
@@ -212,14 +249,14 @@ if not st.session_state.api_key_usuario:
         **Para o provedor selecionado ({provedor_sel.split(' (')[0]}):**
         1. Acesse o painel oficial de chaves: [Gerar Chave Aqui]({info_prov['link']})
         2. Entre com sua conta, clique em **Create API Key** (Criar Chave) e copie o código gerado.
-        3. Cole o código no campo acima e toque em **Entrar**.
+        3. Cole o código no campo acima e toque em **Salvar Chave neste Celular e Entrar**.
 
         *💡 Dica: Se não quiser gastar nada, escolha **Google Gemini** ou **Groq**, que oferecem chaves gratuitas em menos de 1 minuto.*
         """)
     st.stop()
 
 # ==============================================================================
-# BARRA RÁPIDA NO TOPO (RESFRIAR AGORA + APAGAR CONVERSA)
+# BARRA RÁPIDA NO TOPO (RESFRIAR + APAGAR CHAT + TROCAR CHAVE)
 # ==============================================================================
 MENSAGEM_INICIAL = {
     "role": "assistant",
@@ -229,9 +266,9 @@ MENSAGEM_INICIAL = {
 if "mensagens" not in st.session_state:
     st.session_state.mensagens = [MENSAGEM_INICIAL]
 
-col1, col2 = st.columns(2)
+col1, col2, col3 = st.columns([2, 2, 1])
 with col1:
-    if st.button("🆘 Esfriar o corpo agora", use_container_width=True):
+    if st.button("🆘 Esfriar corpo", use_container_width=True):
         roteiro_calma = (
             "**Pare por 30 segundos antes de decidir ou responder qualquer coisa:**\n\n"
             "1. **Solte os dentes:** Desencoste os dentes de cima dos de baixo e repouse a língua suavemente no céu da boca.\n"
@@ -244,9 +281,26 @@ with col1:
         st.rerun()
 
 with col2:
-    if st.button("🗑️ Apagar conversa agora", use_container_width=True):
+    if st.button("🗑️ Apagar chat", use_container_width=True):
         st.session_state.mensagens = [MENSAGEM_INICIAL]
         st.session_state.ultimo_audio_id = None
+        st.rerun()
+
+with col3:
+    if st.button("🔑 Chave", use_container_width=True):
+        st.session_state.api_key_usuario = ""
+        st.query_params.clear()
+        components.html(
+            """
+            <script>
+            localStorage.removeItem('lcbasic_api_key');
+            localStorage.removeItem('lcbasic_provedor');
+            const urlLimpa = window.parent.location.origin + window.parent.location.pathname;
+            window.parent.history.replaceState({}, document.title, urlLimpa);
+            </script>
+            """,
+            height=0
+        )
         st.rerun()
 
 # ==============================================================================
@@ -256,7 +310,6 @@ for msg in st.session_state.mensagens:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-# Botão nativo de falar (envia áudio direto para a IA sem converter em texto)
 audio_gravado = st.audio_input("🎤 Toque para falar direto (sem abrir o teclado)")
 texto_digitado = st.chat_input("Ou escreva aqui o que você está percebendo...")
 
@@ -279,7 +332,6 @@ if texto_digitado:
     texto_para_exibir = texto_digitado
 
 if texto_para_exibir:
-    # Recolhe o teclado do celular imediatamente
     components.html(
         """
         <script>
@@ -295,7 +347,6 @@ if texto_para_exibir:
     with st.chat_message("user"):
         st.markdown(texto_para_exibir)
 
-    # Âncora invisível no início exato da nova resposta
     st.markdown('<div id="inicio-nova-resposta"></div>', unsafe_allow_html=True)
 
     with st.chat_message("assistant"):
@@ -307,11 +358,9 @@ if texto_para_exibir:
 
                 consulta_triagem = "" if audio_para_enviar else texto_para_exibir
                 trechos_relevantes = triagem_inteligente_local(consulta_triagem)
-
                 historico_texto = "\n".join(
                     [f"{'Usuário' if m['role']=='user' else 'Orientador'}: {m['content']}" for m in st.session_state.mensagens[-6:]]
                 )
-
                 entrada_descrita = "O usuário enviou um áudio de voz agora. Ouça com atenção o que ele falou e responda seguindo rigorosamente as regras operacionais." if audio_para_enviar else texto_para_exibir
 
                 prompt_final = f"""[TRECHOS SELECIONADOS DO ACERVO]
@@ -334,8 +383,6 @@ if texto_para_exibir:
                 texto_limpo = extrair_interface_usuario(resposta_bruta or "")
                 st.markdown(texto_limpo)
                 st.session_state.mensagens.append({"role": "assistant", "content": texto_limpo})
-
-                # Posiciona a tela no início da resposta e garante teclado fechado
                 components.html(
                     """
                     <script>
@@ -356,3 +403,7 @@ if texto_para_exibir:
             except Exception:
                 provedor_curto = st.session_state.provedor_escolhido.split(" (")[0]
                 st.error(f"Não foi possível conectar com {provedor_curto}. Verifique se sua chave tem cota ativa ou tente enviar novamente.")
+
+
+               
+
