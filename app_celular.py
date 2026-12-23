@@ -9,7 +9,7 @@ from openai import OpenAI
 from anthropic import Anthropic
 
 # ==============================================================================
-# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (MEU SEGREDO EMOCIONAL)
+# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (PADRÃO GOOGLE GEMINI)
 # ==============================================================================
 st.set_page_config(
     page_title="Meu Segredo Emocional",
@@ -23,7 +23,18 @@ st.markdown("""
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
     header {visibility: hidden;}
-    .block-container {padding-top: 1.2rem; padding-bottom: 1rem;}
+    .block-container {padding-top: 1rem; padding-bottom: 6.5rem;}
+    div[data-testid="stBottomBlockContainer"] {
+        padding-top: 0.4rem !important;
+        padding-bottom: 0.6rem !important;
+        background-color: var(--background-color);
+    }
+    div[data-testid="stBottomBlockContainer"] button {
+        padding: 0.25rem 0.35rem !important;
+        font-size: 0.9rem !important;
+        border-radius: 18px !important;
+        min-height: 2.2rem !important;
+    }
     </style>
 """, unsafe_allow_html=True)
 
@@ -38,15 +49,15 @@ PROVEDORES = {
         "tipo": "openai_compat",
         "link": H + "aistudio" + ".google" + ".com/apikey",
         "prefixo": "AIza",
-        "aceita_audio_direto": True
+        "aceita_multimodal": True
     },
     "ChatGPT / OpenAI": {
         "base_url": H + "api" + ".openai" + ".com/v1",
-        "modelo": "gpt-4o-audio-preview",
+        "modelo": "gpt-4o-mini",
         "tipo": "openai_compat",
         "link": H + "platform" + ".openai" + ".com/api-keys",
         "prefixo": "sk-",
-        "aceita_audio_direto": True
+        "aceita_multimodal": True
     },
     "Claude / Anthropic": {
         "base_url": None,
@@ -54,7 +65,7 @@ PROVEDORES = {
         "tipo": "anthropic",
         "link": H + "console" + ".anthropic" + ".com/settings/keys",
         "prefixo": "sk-ant-",
-        "aceita_audio_direto": False
+        "aceita_multimodal": False
     },
     "DeepSeek": {
         "base_url": H + "api" + ".deepseek" + ".com",
@@ -62,7 +73,7 @@ PROVEDORES = {
         "tipo": "openai_compat",
         "link": H + "platform" + ".deepseek" + ".com/api_keys",
         "prefixo": "sk-",
-        "aceita_audio_direto": False
+        "aceita_multimodal": False
     },
     "Groq (Ultra rápido e grátis)": {
         "base_url": H + "api" + ".groq" + ".com/openai/v1",
@@ -70,7 +81,7 @@ PROVEDORES = {
         "tipo": "openai_compat",
         "link": H + "console" + ".groq" + ".com/keys",
         "prefixo": "gsk_",
-        "aceita_audio_direto": False
+        "aceita_multimodal": False
     }
 }
 
@@ -89,9 +100,6 @@ def carregar_bornes_fixos():
 
 conteudo_bornes = carregar_bornes_fixos()
 
-# ==============================================================================
-# TRIAGEM INTELIGENTE LOCAL
-# ==============================================================================
 def triagem_inteligente_local(pergunta_usuario):
     blocos_candidatos = []
     for num_b in (1, 2, 5, 6, 7):
@@ -129,12 +137,13 @@ def triagem_inteligente_local(pergunta_usuario):
 
     trechos_formatados = [f"[FONTE BORNE 0{num_b}]\n{bloco}" for _, num_b, bloco in selecionados]
     return "\n\n---\n\n".join(trechos_formatados)
+
 def extrair_interface_usuario(resposta_bruta):
     if "[INTERFACE_USUARIO]" in resposta_bruta:
         return resposta_bruta.split("[INTERFACE_USUARIO]", 1)[1].strip()
     return resposta_bruta.strip()
 
-def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_final, audio_bytes=None):
+def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_final, audio_bytes=None, imagem_bytes=None):
     cfg = PROVEDORES[provedor_nome]
 
     if cfg["tipo"] == "anthropic":
@@ -153,13 +162,22 @@ def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_fina
         if regras_operacionais:
             mensagens_api.append({"role": "system", "content": regras_operacionais})
 
-        if audio_bytes is not None and cfg["aceita_audio_direto"]:
+        if audio_bytes is not None and cfg["aceita_multimodal"]:
             audio_b64 = base64.b64encode(audio_bytes).decode("utf-8")
             mensagens_api.append({
                 "role": "user",
                 "content": [
                     {"type": "text", "text": prompt_final},
                     {"type": "input_audio", "input_audio": {"data": audio_b64, "format": "wav"}}
+                ]
+            })
+        elif imagem_bytes is not None and cfg["aceita_multimodal"]:
+            img_b64 = base64.b64encode(imagem_bytes).decode("utf-8")
+            mensagens_api.append({
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt_final},
+                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{img_b64}"}}
                 ]
             })
         else:
@@ -184,6 +202,10 @@ if "provedor_escolhido" not in st.session_state:
     st.session_state.provedor_escolhido = list(PROVEDORES.keys())[0]
 if "ultimo_audio_id" not in st.session_state:
     st.session_state.ultimo_audio_id = None
+if "ultima_foto_id" not in st.session_state:
+    st.session_state.ultima_foto_id = None
+if "modo_midia" not in st.session_state:
+    st.session_state.modo_midia = None  # None, "mic" ou "cam"
 
 chave_url = st.query_params.get("k", "")
 prov_url = st.query_params.get("p", "")
@@ -254,21 +276,53 @@ if not st.session_state.api_key_usuario:
         *💡 Dica: Se não quiser gastar nada, escolha **Google Gemini** ou **Groq**, que oferecem chaves gratuitas em menos de 1 minuto.*
         """)
     st.stop()
-
 # ==============================================================================
-# BARRA RÁPIDA NO TOPO (RESFRIAR + APAGAR CHAT + TROCAR CHAVE)
+# ÁREA PRINCIPAL DE CONVERSA (TELA INTEIRA LIMPA)
 # ==============================================================================
 MENSAGEM_INICIAL = {
     "role": "assistant",
-    "content": "Olá. Este é um espaço seguro: sair do app apaga todo o histórico. Toque no microfone para falar direto ou escreva o que está acontecendo agora."
+    "content": "Olá. Este é um espaço seguro: sair do app apaga todo o histórico. Escreva abaixo ou use a **📷 câmera** e o **🎤 microfone** ao lado."
 }
 
 if "mensagens" not in st.session_state:
     st.session_state.mensagens = [MENSAGEM_INICIAL]
 
-col1, col2, col3 = st.columns([2, 2, 1])
-with col1:
-    if st.button("🆘 Esfriar corpo", use_container_width=True):
+for msg in st.session_state.mensagens:
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
+
+container_resposta = st.container()
+
+# ==============================================================================
+# BARRA INFERIOR PADRÃO GOOGLE (TEXTO + CÂMERA + MIC | FERRAMENTAS EMBAIXO)
+# ==============================================================================
+audio_gravado = None
+foto_capturada = None
+
+if st.session_state.modo_midia == "mic":
+    audio_gravado = st.audio_input("Gravando voz direta (toque no quadrado para enviar)")
+elif st.session_state.modo_midia == "cam":
+    foto_capturada = st.camera_input("Aponte a câmera e toque para capturar")
+
+# Linha 1: Caixa de texto à esquerda + Câmera e Microfone lado a lado à direita
+col_texto, col_cam, col_mic = st.columns([4.6, 0.7, 0.7])
+with col_texto:
+    texto_digitado = st.chat_input("Conta aqui o que você está percebendo...")
+with col_cam:
+    icone_cam = "✖️" if st.session_state.modo_midia == "cam" else "📷"
+    if st.button(icone_cam, use_container_width=True, help="Abrir câmera"):
+        st.session_state.modo_midia = None if st.session_state.modo_midia == "cam" else "cam"
+        st.rerun()
+with col_mic:
+    icone_mic = "✖️" if st.session_state.modo_midia == "mic" else "🎤"
+    if st.button(icone_mic, use_container_width=True, help="Falar por voz"):
+        st.session_state.modo_midia = None if st.session_state.modo_midia == "mic" else "mic"
+        st.rerun()
+
+# Linha 2: Barra modular de ferramentas abaixo da escrita (pronta para Mesa Parental)
+f1, f2, f3 = st.columns([1.4, 1.2, 1.2])
+with f1:
+    if st.button("🆘 Esfriar", use_container_width=True):
         roteiro_calma = (
             "**Pare por 30 segundos antes de decidir ou responder qualquer coisa:**\n\n"
             "1. **Solte os dentes:** Desencoste os dentes de cima dos de baixo e repouse a língua suavemente no céu da boca.\n"
@@ -280,13 +334,15 @@ with col1:
         st.session_state.mensagens.append({"role": "assistant", "content": roteiro_calma})
         st.rerun()
 
-with col2:
-    if st.button("🗑️ Apagar chat", use_container_width=True):
+with f2:
+    if st.button("🗑️ Limpar", use_container_width=True):
         st.session_state.mensagens = [MENSAGEM_INICIAL]
         st.session_state.ultimo_audio_id = None
+        st.session_state.ultima_foto_id = None
+        st.session_state.modo_midia = None
         st.rerun()
 
-with col3:
+with f3:
     if st.button("🔑 Chave", use_container_width=True):
         st.session_state.api_key_usuario = ""
         st.query_params.clear()
@@ -304,16 +360,10 @@ with col3:
         st.rerun()
 
 # ==============================================================================
-# TELA DE CONVERSA CONFIDENCIAL
+# PROCESSAMENTO DA ENTRADA (VOZ, CÂMERA OU TEXTO)
 # ==============================================================================
-for msg in st.session_state.mensagens:
-    with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
-
-audio_gravado = st.audio_input("🎤 Toque para falar direto (sem abrir o teclado)")
-texto_digitado = st.chat_input("Ou escreva aqui o que você está percebendo...")
-
 audio_para_enviar = None
+imagem_para_enviar = None
 texto_para_exibir = None
 
 if audio_gravado is not None:
@@ -321,12 +371,26 @@ if audio_gravado is not None:
     hash_atual = hash(bytes_atuais)
     if hash_atual != st.session_state.ultimo_audio_id:
         st.session_state.ultimo_audio_id = hash_atual
+        st.session_state.modo_midia = None
         cfg_atual = PROVEDORES[st.session_state.provedor_escolhido]
-        if cfg_atual["aceita_audio_direto"]:
+        if cfg_atual["aceita_multimodal"]:
             audio_para_enviar = bytes_atuais
             texto_para_exibir = "🎤 *[Mensagem de voz enviada]*"
         else:
-            st.warning("Para envio direto de áudio sem transcrição, selecione Google Gemini ou ChatGPT. Nos demais, use o microfone do teclado.")
+            st.warning("Para envio direto de voz, selecione Google Gemini ou ChatGPT.")
+
+if foto_capturada is not None:
+    bytes_foto = foto_capturada.getvalue()
+    hash_foto = hash(bytes_foto)
+    if hash_foto != st.session_state.ultima_foto_id:
+        st.session_state.ultima_foto_id = hash_foto
+        st.session_state.modo_midia = None
+        cfg_atual = PROVEDORES[st.session_state.provedor_escolhido]
+        if cfg_atual["aceita_multimodal"]:
+            imagem_para_enviar = bytes_foto
+            texto_para_exibir = "📷 *[Imagem enviada pela câmera]*"
+        else:
+            st.warning("Para envio de imagem pela câmera, selecione Google Gemini ou ChatGPT.")
 
 if texto_digitado:
     texto_para_exibir = texto_digitado
@@ -343,27 +407,35 @@ if texto_para_exibir:
         height=0
     )
 
-    st.session_state.mensagens.append({"role": "user", "content": texto_para_exibir})
-    with st.chat_message("user"):
-        st.markdown(texto_para_exibir)
+    with container_resposta:
+        st.session_state.mensagens.append({"role": "user", "content": texto_para_exibir})
+        with st.chat_message("user"):
+            st.markdown(texto_para_exibir)
 
-    st.markdown('<div id="inicio-nova-resposta"></div>', unsafe_allow_html=True)
+        st.markdown('<div id="inicio-nova-resposta"></div>', unsafe_allow_html=True)
 
-    with st.chat_message("assistant"):
-        with st.spinner("Ouvindo com calma..."):
-            try:
-                regras_operacionais = conteudo_bornes.get("3", "").strip()
-                if conteudo_bornes.get("4", "").strip():
-                    regras_operacionais += "\n\n[DIRETRIZES COMPLEMENTARES]\n" + conteudo_bornes["4"].strip()
+        with st.chat_message("assistant"):
+            with st.spinner("Observando com calma..."):
+                try:
+                    regras_operacionais = conteudo_bornes.get("3", "").strip()
+                    if conteudo_bornes.get("4", "").strip():
+                        regras_operacionais += "\n\n[DIRETRIZES COMPLEMENTARES]\n" + conteudo_bornes["4"].strip()
 
-                consulta_triagem = "" if audio_para_enviar else texto_para_exibir
-                trechos_relevantes = triagem_inteligente_local(consulta_triagem)
-                historico_texto = "\n".join(
-                    [f"{'Usuário' if m['role']=='user' else 'Orientador'}: {m['content']}" for m in st.session_state.mensagens[-6:]]
-                )
-                entrada_descrita = "O usuário enviou um áudio de voz agora. Ouça com atenção o que ele falou e responda seguindo rigorosamente as regras operacionais." if audio_para_enviar else texto_para_exibir
+                    consulta_triagem = "" if (audio_para_enviar or imagem_para_enviar) else texto_para_exibir
+                    trechos_relevantes = triagem_inteligente_local(consulta_triagem)
 
-                prompt_final = f"""[TRECHOS SELECIONADOS DO ACERVO]
+                    historico_texto = "\n".join(
+                        [f"{'Usuário' if m['role']=='user' else 'Orientador'}: {m['content']}" for m in st.session_state.mensagens[-6:]]
+                    )
+
+                    if audio_para_enviar:
+                        entrada_descrita = "O usuário enviou um áudio de voz agora. Ouça com atenção o que ele falou e responda seguindo rigorosamente as regras operacionais."
+                    elif imagem_para_enviar:
+                        entrada_descrita = "O usuário enviou uma foto pela câmera agora. Observe com calma o que aparece na imagem e responda seguindo rigorosamente as regras operacionais."
+                    else:
+                        entrada_descrita = texto_para_exibir
+
+                    prompt_final = f"""[TRECHOS SELECIONADOS DO ACERVO]
 {trechos_relevantes}
 
 [HISTÓRICO RECENTE DA CONVERSA]
@@ -372,37 +444,41 @@ if texto_para_exibir:
 [ENTRADA ATUAL DO USUÁRIO]
 {entrada_descrita}
 """
-                resposta_bruta = chamar_ia_universal(
-                    st.session_state.provedor_escolhido,
-                    st.session_state.api_key_usuario,
-                    regras_operacionais,
-                    prompt_final,
-                    audio_bytes=audio_para_enviar
-                )
+                    resposta_bruta = chamar_ia_universal(
+                        st.session_state.provedor_escolhido,
+                        st.session_state.api_key_usuario,
+                        regras_operacionais,
+                        prompt_final,
+                        audio_bytes=audio_para_enviar,
+                        imagem_bytes=imagem_para_enviar
+                    )
 
-                texto_limpo = extrair_interface_usuario(resposta_bruta or "")
-                st.markdown(texto_limpo)
-                st.session_state.mensagens.append({"role": "assistant", "content": texto_limpo})
-                components.html(
-                    """
-                    <script>
-                    setTimeout(function() {
-                        const doc = window.parent.document;
-                        if (doc.activeElement) { doc.activeElement.blur(); }
-                        doc.querySelectorAll('textarea, input').forEach(el => el.blur());
-                        const alvo = doc.getElementById('inicio-nova-resposta');
-                        if (alvo) {
-                            alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }
-                    }, 200);
-                    </script>
-                    """,
-                    height=0
-                )
+                    texto_limpo = extrair_interface_usuario(resposta_bruta or "")
+                    st.markdown(texto_limpo)
+                    st.session_state.mensagens.append({"role": "assistant", "content": texto_limpo})
 
-            except Exception:
-                provedor_curto = st.session_state.provedor_escolhido.split(" (")[0]
-                st.error(f"Não foi possível conectar com {provedor_curto}. Verifique se sua chave tem cota ativa ou tente enviar novamente.")
+                    components.html(
+                        """
+                        <script>
+                        setTimeout(function() {
+                            const doc = window.parent.document;
+                            if (doc.activeElement) { doc.activeElement.blur(); }
+                            doc.querySelectorAll('textarea, input').forEach(el => el.blur());
+                            const alvo = doc.getElementById('inicio-nova-resposta');
+                            if (alvo) {
+                                alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                            }
+                        }, 200);
+                        </script>
+                        """,
+                        height=0
+                    )
+
+                except Exception:
+                    provedor_curto = st.session_state.provedor_escolhido.split(" (")[0]
+                    st.error(f"Não foi possível conectar com {provedor_curto}. Verifique se sua chave tem cota ativa ou tente enviar novamente.")
+
+
 
 
                
