@@ -1,8 +1,5 @@
 
 
-
-
-
 import os
 import re
 import json
@@ -13,7 +10,7 @@ from openai import OpenAI
 from anthropic import Anthropic
 
 # ==============================================================================
-# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (BARRA OPACA FIXA + CAIXA ÚNICA)
+# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (IDENTIDADE FIXA NO RODAPÉ)
 # ==============================================================================
 st.set_page_config(
     page_title="Meu Segredo Emocional",
@@ -34,30 +31,31 @@ st.markdown("""
         display: none !important;
     }
 
-    /* Barra superior REALMENTE FIXA e OPACA (texto nunca atravessa por trás) */
-    .barra-topo-fixa {
+    /* Barra inferior FIXA e OPACA com Logotipo e Nome do App (cobre a coroa) */
+    .barra-rodape-marca {
         position: fixed !important;
-        top: 0 !important;
+        bottom: 0 !important;
         left: 0 !important;
         right: 0 !important;
         width: 100% !important;
-        z-index: 99999 !important;
+        z-index: 2147483647 !important;
         background-color: #ffffff !important;
         color: #111111 !important;
-        border-bottom: 1px solid rgba(128, 128, 128, 0.25) !important;
-        padding: 0.55rem 0.9rem 0.5rem 0.9rem !important;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.06) !important;
+        border-top: 1px solid rgba(128, 128, 128, 0.25) !important;
+        padding: 0.5rem 0.9rem 0.55rem 0.9rem !important;
+        box-shadow: 0 -2px 8px rgba(0,0,0,0.06) !important;
     }
     @media (prefers-color-scheme: dark) {
-        .barra-topo-fixa {
+        .barra-rodape-marca {
             background-color: #0e1117 !important;
             color: #fafafa !important;
         }
     }
 
+    /* Topo livre e folga inferior para a caixa de texto parar acima da barra */
     .block-container {
-        padding-top: 4.8rem !important;
-        padding-bottom: 3.5rem !important;
+        padding-top: 0.8rem !important;
+        padding-bottom: 5.8rem !important;
     }
 
     div[data-testid="stHorizontalBlock"] {
@@ -69,21 +67,23 @@ st.markdown("""
         min-width: 0 !important;
     }
 
+    /* Caixa de ferramentas compacta no alto (palavras inteiras sem cortar) */
     div[data-testid="stVerticalBlockBorderWrapper"] {
         border-radius: 14px !important;
         padding: 0.25rem 0.25rem !important;
-        margin-bottom: 0.5rem !important;
+        margin-bottom: 0.55rem !important;
     }
     div[data-testid="stVerticalBlockBorderWrapper"] button {
         border-radius: 999px !important;
         height: 2rem !important;
         min-height: 2rem !important;
         padding: 0 0.05rem !important;
-        font-size: 0.68rem !important;
+        font-size: 0.62rem !important;
         white-space: nowrap !important;
         overflow: visible !important;
     }
 
+    /* Caixa única de entrada logo acima da barra da marca */
     div[data-testid="stForm"] {
         border: 1px solid rgba(128, 128, 128, 0.35) !important;
         border-radius: 22px !important;
@@ -309,19 +309,19 @@ def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_fina
         )
         return resp.choices[0].message.content
 # ==============================================================================
-# BARRA SUPERIOR FIXA REAL NO ALTO DA TELA (LOGOTIPO + TÍTULO PRESOS)
+# BARRA FIXA INFERIOR DA MARCA (LOGOTIPO + TÍTULO COBRINDO A COROA)
 # ==============================================================================
 logo_html = (
-    f'<img src="{LOGO_DATA_URI}" style="width:42px; height:42px; object-fit:contain; border-radius:50%; flex-shrink:0;" />'
+    f'<img src="{LOGO_DATA_URI}" style="width:40px; height:40px; object-fit:contain; border-radius:50%; flex-shrink:0;" />'
     if LOGO_DATA_URI else "🔒"
 )
 st.markdown(f"""
-    <div class="barra-topo-fixa">
+    <div class="barra-rodape-marca">
         <div style="max-width:700px; margin:0 auto; display:flex; align-items:center; justify-content:flex-start; gap:10px;">
             {logo_html}
             <div>
-                <div style="font-weight:700; font-size:1.18rem; line-height:1.15;">Meu Segredo Emocional</div>
-                <div style="font-size:0.75rem; opacity:0.75; margin-top:2px;">Conversa segura - sair do app apaga histórico</div>
+                <div style="font-weight:700; font-size:1.1rem; line-height:1.15;">Meu Segredo Emocional</div>
+                <div style="font-size:0.72rem; opacity:0.75; margin-top:2px;">Conversa segura - sair do app apaga histórico</div>
             </div>
         </div>
     </div>
@@ -410,7 +410,7 @@ if not st.session_state.api_key_usuario:
         """)
     st.stop()
 # ==============================================================================
-# CAIXA ÚNICA DE FERRAMENTAS NO ALTO DO CHAT
+# CAIXA ÚNICA DE FERRAMENTAS NO ALTO DO CHAT (PALAVRAS INTEIRAS)
 # ==============================================================================
 MENSAGEM_INICIAL = {
     "role": "assistant",
@@ -421,7 +421,7 @@ if "mensagens" not in st.session_state:
     st.session_state.mensagens = [MENSAGEM_INICIAL]
 
 with st.container(border=True):
-    f1, f2, f3 = st.columns([1.05, 1, 0.95])
+    f1, f2, f3 = st.columns([1, 1, 1])
     with f1:
         if st.button("🆘 Esfriar", use_container_width=True, help="Pausa física imediata"):
             roteiro_calma = (
@@ -453,7 +453,7 @@ with st.container(border=True):
                 <script>
                 localStorage.removeItem('lcbasic_api_key');
                 localStorage.removeItem('lcbasic_provedor');
-                const urlLimpa = window.parent.location.origin + window.parent.location.pathname + '?embed=true';
+                const urlLimpa = window.parent.location.origin + window.parent.location.pathname;
                 window.parent.history.replaceState({}, document.title, urlLimpa);
                 </script>
                 """,
@@ -619,36 +619,25 @@ if st.session_state.rolar_para_inicio:
             const ancora = doc.getElementById('ancora-topo-resposta');
             const container = doc.querySelector('[data-testid="stAppViewContainer"]') || doc.querySelector('section.main');
             if (ancora && container) {
-                const posTop = ancora.getBoundingClientRect().top + container.scrollTop - 95;
+                const posTop = ancora.getBoundingClientRect().top + container.scrollTop - 25;
                 container.scrollTo({ top: Math.max(0, posTop), behavior: 'smooth' });
             } else if (ancora) {
                 ancora.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
         }, 350);
-        // Move a coroa vermelha e o bonequinho verde para trás da barra branca fixa do topo
-        function esconderSeloStreamlit() {
-            const doc = window.parent.document;
-            const todos = doc.querySelectorAll('div, a');
-            todos.forEach(el => {
-                const st = window.parent.getComputedStyle(el);
-                if (st.position === 'fixed' && (st.bottom === '0px' || parseInt(st.bottom) < 25) && (st.right === '0px' || parseInt(st.right) < 25)) {
-                    if (!el.classList.contains('barra-topo-fixa')) {
-                        el.style.setProperty('top', '0.3rem', 'important');
-                        el.style.setProperty('bottom', 'auto', 'important');
-                        el.style.setProperty('right', '0.4rem', 'important');
-                        el.style.setProperty('z-index', '1', 'important');
-                        el.style.setProperty('opacity', '0.01', 'important');
-                        el.style.setProperty('pointer-events', 'none', 'important');
-                    }
-                }
-            });
-        }
-        esconderSeloStreamlit();
-        setInterval(esconderSeloStreamlit, 1500);
         </script>
         """,
         height=0
     )
+
+
+
+
+
+
+
+
+        
 
 
 
