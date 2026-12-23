@@ -172,7 +172,7 @@ PROVEDORES = {
 IDENTIDADE_OFICIAL_LCBASIC = """
 [IDENTIDADE OFICIAL E SÍNTESE CIENTÍFICA DO MÉTODO LCBASIC]
 - Propósito Prático Central (O que é na prática): O Método LCBASIC é um método prático para ensinar as pessoas a organizar a sua inteligência cortical, criando novos conhecimentos e expondo-se a novas experiências conscientes no Tempo Presente para construir novos caminhos neurais (sinaptogênese autodirigida) e abandonar os antigos caminhos reativos por desuso funcional.
-- Sigla e Nome Completo: Método LCBASIC — Lucidez Basal Cerebral da Arquitetura Sistêmica Integrativa Cortical.
+- Sigla e Nome Completo: Método LCBASIC — Lucidez Cerebral Basal da Arquitetura Sistêmica Integrativa Cortical.
 - Autor e Pesquisador-Chefe: Luiz Carlos Buso, Sociólogo e Pesquisador Independente (Praia Grande, SP, Brasil), obra matriz registrada na Fundação Biblioteca Nacional (EDA/FBN).
 - Premissa Central (Divisão Institucional de Fábrica & Semente Autopoiética): O ser humano é uma semente aberta dotada de Autopoiese Biológica (intrauterina) e Autopoiese Executiva (adulta, Jurisdição Criadora h). O encéfalo divide-se em duas árvores: (1) a Amígdala Central (Árvore Automática), que nasce pronta exclusivamente para preservar a vida física diante de perigos reais e é analfabeta para palavras; e (2) o Córtex Pré-Frontal (Árvore Intencional / Sede das Vontades), cuja mielinização se completa por volta dos 25 anos e guarda as potências natas de criar, vincular-se e realizar no Tempo Presente.
 - Arquitetura Tripartida da Consciência: (1) Arquivo e Métrica Operacional do Trauma em 4 instâncias (contato, gravação sob emoção, exposição na Tela 3D e decisão); (2) Radar Funcional e Metacognição cortical; (3) Experiência da Existência Subjetiva ou Consciência de Si (o saber sereno da própria existência na Sala do Observatório a 0,1 Hz, livre de ruídos projetivos).
@@ -418,7 +418,12 @@ if not st.session_state.api_key_usuario:
 # ==============================================================================
 MENSAGEM_INICIAL = {
     "role": "assistant",
-    "content": "Olá. Este é um espaço seguro: sair do app apaga todo o histórico. Escreva abaixo ou use o **🎤 microfone** e a **📷 câmera**."
+    "content": (
+        "Olá. Este é um espaço seguro: sair do app apaga todo o histórico.\n\n"
+        "Caso queira, me chame de **Luca** — sou o facilitador para ajudar você a romper as armadilhas mentais criadas na infância, "
+        "utilizando a metodologia **LCBASIC** (Lucidez Cerebral Basal da Arquitetura Sistêmica Integrativa Cortical).\n\n"
+        "E você, **como gosta que eu te chame aqui no app?**"
+    )
 }
 
 if "mensagens" not in st.session_state:
@@ -546,37 +551,47 @@ if foto_capturada is not None:
 
 if clicou_enviar and texto_digitado and texto_digitado.strip():
     texto_para_exibir = texto_digitado.strip()
+    if len(st.session_state.mensagens) == 1 and not st.session_state.get("nome_usuario") and len(texto_para_exibir) <= 35:
+        st.session_state.nome_usuario = texto_para_exibir
 
 if texto_para_exibir:
     st.session_state.mensagens.append({"role": "user", "content": texto_para_exibir})
-    with st.spinner("Observando com calma..."):
+    with st.spinner("Luca está observando com calma..."):
         try:
             regras_operacionais = IDENTIDADE_OFICIAL_LCBASIC + "\n\n" + conteudo_bornes.get("3", "").strip()
             if conteudo_bornes.get("4", "").strip():
                 regras_operacionais += "\n\n[DIRETRIZES COMPLEMENTARES]\n" + conteudo_bornes["4"].strip()
 
-            regras_operacionais += """
+            nome_salvo = st.session_state.get("nome_usuario", "")
+            info_nome = (
+                f"O usuário informou que gosta de ser chamado de: '{nome_salvo}'. Chame-o pelo nome de forma natural e respeitosa."
+                if nome_salvo
+                else "Se o usuário acabou de dizer como gosta de ser chamado, acolha-o pelo nome com carinho e pergunte o que ele gostaria de conversar hoje."
+            )
+
+            regras_operacionais += f"""
 
 [DIRETRIZES OBRIGATÓRIAS DE DIÁLOGO, CONHECIMENTO EXTERNO E ARMADILHAS]
-1. PROIBIDO EXIBIR TELEMETRIA: NUNCA escreva [TELEMETRIA_INTERNA], [/TELEMETRIA_INTER], [INTERFACE_USUARIO] ou qualquer bloco técnico. Entregue apenas o texto final limpo ao usuário.
-2. PROIBIDO REPETIR PERGUNTAS CORPORAIS MECÂNICAS: Não repita perguntas sobre 'descolar os dentes', 'mandíbula' ou 'aperto no peito' se já falou disso antes ou se o assunto for conceitual/relacional. Varie a conversa com naturalidade.
-3. ESTRUTURA EM DOIS TEMPOS PARA TEMAS EXTERNOS E AUTORES (ex: Wilhelm Reich, Jung, neurociência, educação, cotidiano):
+1. SUA IDENTIDADE: Você se chama Luca. {info_nome}
+2. PROIBIDO EXIBIR TELEMETRIA: NUNCA escreva [TELEMETRIA_INTERNA], [/TELEMETRIA_INTER], [INTERFACE_USUARIO] ou qualquer bloco técnico. Entregue apenas o texto final limpo ao usuário.
+3. PROIBIDO REPETIR PERGUNTAS CORPORAIS MECÂNICAS: Não repita perguntas sobre 'descolar os dentes', 'mandíbula' ou 'aperto no peito' se já falou disso antes ou se o assunto for conceitual/relacional. Varie a conversa com naturalidade.
+4. ESTRUTURA EM DOIS TEMPOS PARA TEMAS EXTERNOS E AUTORES (ex: Wilhelm Reich, Jung, neurociência, educação, cotidiano):
    - Primeiro bloco: Apresente fielmente a visão do pensador original ou o conhecimento científico/externo sobre o tema perguntado (use todo o seu conhecimento amplo de mundo, nunca diga que não sabe).
    - Segundo bloco (Fechamento LCBASIC): Logo abaixo, faça a ponte prática sob a ótica do Método LCBASIC (organização da inteligência cortical, criação de novos caminhos neurais por novas experiências no Tempo Presente e abandono das trilhas antigas por desuso, Ética da Não-Denúncia e Governador Sênior).
-4. ENSINO ABERTO DAS ARMADILHAS E CONCEITOS: Quando o usuário pedir para aprender sobre as Armadilhas Mentais Traumatizadoras, os Cinco Governadores, a Vontade, o Perdão Biofísico ou a Parentalidade, explique o funcionamento completo com exemplos claros do dia a dia antes de fazer uma pergunta reflexiva.
+5. ENSINO ABERTO DAS ARMADILHAS E CONCEITOS: Quando o usuário pedir para aprender sobre as Armadilhas Mentais Traumatizadoras, os Cinco Governadores, a Vontade, o Perdão Biofísico ou a Parentalidade, explique o funcionamento completo com exemplos claros do dia a dia antes de fazer uma pergunta reflexiva.
 """
 
             consulta_triagem = "" if (audio_para_enviar or imagem_para_enviar) else texto_para_exibir
             trechos_relevantes = triagem_inteligente_local(consulta_triagem)
 
             historico_texto = "\n".join(
-                [f"{'Usuário' if m['role']=='user' else 'Orientador'}: {m['content']}" for m in st.session_state.mensagens[-6:]]
+                [f"{'Usuário' if m['role']=='user' else 'Luca'}: {m['content']}" for m in st.session_state.mensagens[-6:]]
             )
 
             if audio_para_enviar:
-                entrada_descrita = "O usuário enviou um áudio de voz agora. Ouça com atenção o que ele falou e responda de forma natural, sem tags técnicas."
+                entrada_descrita = "O usuário enviou um áudio de voz agora. Ouça com atenção o que ele falou e responda como Luca de forma natural, sem tags técnicas."
             elif imagem_para_enviar:
-                entrada_descrita = "O usuário enviou uma foto pela câmera agora. Observe com calma o que aparece na imagem e responda de forma natural, sem tags técnicas."
+                entrada_descrita = "O usuário enviou uma foto pela câmera agora. Observe com calma o que aparece na imagem e responda como Luca de forma natural, sem tags técnicas."
             else:
                 entrada_descrita = texto_para_exibir
 
@@ -602,7 +617,7 @@ if texto_para_exibir:
             st.session_state.mensagens.append({"role": "assistant", "content": texto_limpo})
             st.session_state.rolar_para_inicio = True
             st.rerun()
-
+           
         except Exception:
             provedor_curto = st.session_state.provedor_escolhido.split(" (")[0]
             st.error(f"Não foi possível conectar com {provedor_curto}. Verifique se sua chave tem cota ativa ou tente enviar novamente.")
