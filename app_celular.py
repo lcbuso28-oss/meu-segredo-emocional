@@ -1,5 +1,6 @@
 
 
+
 import os
 import re
 import json
@@ -31,7 +32,7 @@ st.markdown("""
         display: none !important;
     }
 
-    /* Barra inferior FIXA e OPACA com Logotipo e Nome do App (cobre a coroa) */
+    /* Barra inferior FIXA e OPACA com Logotipo e Nome quebrado à esquerda */
     .barra-rodape-marca {
         position: fixed !important;
         bottom: 0 !important;
@@ -42,7 +43,7 @@ st.markdown("""
         background-color: #ffffff !important;
         color: #111111 !important;
         border-top: 1px solid rgba(128, 128, 128, 0.25) !important;
-        padding: 0.5rem 0.9rem 0.55rem 0.9rem !important;
+        padding: 0.45rem 0.9rem 0.5rem 0.9rem !important;
         box-shadow: 0 -2px 8px rgba(0,0,0,0.06) !important;
     }
     @media (prefers-color-scheme: dark) {
@@ -55,7 +56,7 @@ st.markdown("""
     /* Topo livre e folga inferior para a caixa de texto parar acima da barra */
     .block-container {
         padding-top: 0.8rem !important;
-        padding-bottom: 5.8rem !important;
+        padding-bottom: 6.8rem !important;
     }
 
     div[data-testid="stHorizontalBlock"] {
@@ -309,19 +310,22 @@ def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_fina
         )
         return resp.choices[0].message.content
 # ==============================================================================
-# BARRA FIXA INFERIOR DA MARCA (LOGOTIPO + TÍTULO COBRINDO A COROA)
+# BARRA FIXA INFERIOR DA MARCA (MEU SEGREDO / EMOCIONAL QUEBRADOS À ESQUERDA)
 # ==============================================================================
 logo_html = (
-    f'<img src="{LOGO_DATA_URI}" style="width:40px; height:40px; object-fit:contain; border-radius:50%; flex-shrink:0;" />'
+    f'<img src="{LOGO_DATA_URI}" style="width:48px; height:48px; object-fit:contain; border-radius:50%; flex-shrink:0;" />'
     if LOGO_DATA_URI else "🔒"
 )
 st.markdown(f"""
     <div class="barra-rodape-marca">
-        <div style="max-width:700px; margin:0 auto; display:flex; align-items:center; justify-content:flex-start; gap:10px;">
+        <div style="max-width:700px; margin:0 auto; padding-right:115px; display:flex; align-items:center; justify-content:flex-start; gap:10px;">
             {logo_html}
-            <div>
-                <div style="font-weight:700; font-size:1.1rem; line-height:1.15;">Meu Segredo Emocional</div>
-                <div style="font-size:0.72rem; opacity:0.75; margin-top:2px;">Conversa segura - sair do app apaga histórico</div>
+            <div style="line-height:1.15;">
+                <div style="font-weight:700; font-size:1.05rem;">Meu Segredo</div>
+                <div style="font-weight:700; font-size:1.05rem;">Emocional</div>
+                <div style="font-size:0.68rem; opacity:0.75; margin-top:3px; line-height:1.2;">
+                    Conversa segura<br/>sair do app apaga histórico
+                </div>
             </div>
         </div>
     </div>
@@ -507,7 +511,6 @@ if clicou_mic:
 if clicou_cam:
     st.session_state.painel_ativo = None if st.session_state.painel_ativo == "cam" else "cam"
     st.rerun()
-
 # ==============================================================================
 # PROCESSAMENTO DA ENTRADA (VOZ, CÂMERA OU TEXTO)
 # ==============================================================================
@@ -630,6 +633,14 @@ if st.session_state.rolar_para_inicio:
         height=0
     )
 
+
+
+
+
+
+
+
+    
 
 
 
