@@ -1,8 +1,4 @@
 
-
-
-
-
 import os
 import re
 import json
@@ -13,7 +9,7 @@ from openai import OpenAI
 from anthropic import Anthropic
 
 # ==============================================================================
-# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (COROA NO TOPO + CAIXA ÚNICA)
+# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (LOGO NO TOPO + CAIXA ÚNICA)
 # ==============================================================================
 st.set_page_config(
     page_title="Meu Segredo Emocional",
@@ -29,25 +25,20 @@ st.markdown("""
         display: none !important;
     }
 
-    /* Move a coroa vermelha do Streamlit do rodapé para o canto superior direito */
-    div[class*="viewerBadge"], a[class*="viewerBadge"], div[data-testid="stStatusWidget"] {
-        top: 0.35rem !important;
-        bottom: auto !important;
-        right: 0.4rem !important;
-        transform: scale(0.75) !important;
-        transform-origin: top right !important;
-        z-index: 9999 !important;
+    /* Esconde a dica "Press Ctrl+Enter to submit form" */
+    div[data-testid="InputInstructions"] {
+        display: none !important;
     }
 
     .block-container {
-        padding-top: 1.8rem;
+        padding-top: 0.9rem;
         padding-bottom: 1.5rem;
     }
 
     /* Mantém todos os botões horizontais lado a lado no celular sem empilhar */
     div[data-testid="stHorizontalBlock"] {
         flex-wrap: nowrap !important;
-        gap: 0.35rem !important;
+        gap: 0.25rem !important;
         align-items: center !important;
     }
     div[data-testid="stHorizontalBlock"] > div {
@@ -57,15 +48,15 @@ st.markdown("""
     /* Caixa de ferramentas compacta no alto */
     div[data-testid="stVerticalBlockBorderWrapper"] {
         border-radius: 16px !important;
-        padding: 0.35rem 0.5rem !important;
+        padding: 0.3rem 0.35rem !important;
         margin-bottom: 0.6rem !important;
     }
     div[data-testid="stVerticalBlockBorderWrapper"] button {
         border-radius: 999px !important;
         height: 2.1rem !important;
         min-height: 2.1rem !important;
-        padding: 0 0.3rem !important;
-        font-size: 0.85rem !important;
+        padding: 0 0.15rem !important;
+        font-size: 0.78rem !important;
         white-space: nowrap !important;
     }
 
@@ -97,6 +88,16 @@ st.markdown("""
 
 PASTA_APP = os.path.dirname(os.path.abspath(__file__))
 ARQUIVO_BIBLIOTECA = os.path.join(PASTA_APP, "biblioteca_8_bornes_lcbasic_v8.json")
+ARQUIVO_LOGO = os.path.join(PASTA_APP, "logo_app.png")
+
+@st.cache_data
+def carregar_logo_b64():
+    if os.path.exists(ARQUIVO_LOGO):
+        with open(ARQUIVO_LOGO, "rb") as f:
+            return "data:image/png;base64," + base64.b64encode(f.read()).decode("utf-8")
+    return ""
+
+LOGO_DATA_URI = carregar_logo_b64()
 
 H = "https://"
 PROVEDORES = {
@@ -247,10 +248,21 @@ def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_fina
         return resp.choices[0].message.content
 
 # ==============================================================================
-# CABEÇALHO E ATIVAÇÃO MULTI-IA (COM MEMÓRIA NO APARELHO)
+# CABEÇALHO COM LOGOTIPO DISCRETO NO CANTO SUPERIOR DIREITO
 # ==============================================================================
-st.title("🔒 Meu Segredo Emocional")
-st.caption("Conversa segura - sair do app apaga histórico")
+logo_html = (
+    f'<img src="{LOGO_DATA_URI}" style="width:42px; height:42px; object-fit:contain; border-radius:50%; flex-shrink:0;" />'
+    if LOGO_DATA_URI else ""
+)
+st.markdown(f"""
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:0.3rem;">
+        <div>
+            <h2 style="margin:0; padding:0; font-size:1.45rem; line-height:1.2;">🔒 Meu Segredo Emocional</h2>
+            <p style="margin:0.15rem 0 0 0; font-size:0.82rem; opacity:0.7;">Conversa segura - sair do app apaga histórico</p>
+        </div>
+        {logo_html}
+    </div>
+""", unsafe_allow_html=True)
 
 if "api_key_usuario" not in st.session_state:
     st.session_state.api_key_usuario = ""
@@ -261,7 +273,7 @@ if "ultimo_audio_id" not in st.session_state:
 if "ultima_foto_id" not in st.session_state:
     st.session_state.ultima_foto_id = None
 if "painel_ativo" not in st.session_state:
-    st.session_state.painel_ativo = None  # None, "mic" ou "cam"
+    st.session_state.painel_ativo = None
 if "rolar_para_inicio" not in st.session_state:
     st.session_state.rolar_para_inicio = False
 
@@ -346,7 +358,7 @@ if "mensagens" not in st.session_state:
     st.session_state.mensagens = [MENSAGEM_INICIAL]
 
 with st.container(border=True):
-    f1, f2, f3 = st.columns([1.2, 1.1, 1.1])
+    f1, f2, f3 = st.columns([1, 1, 1])
     with f1:
         if st.button("🆘 Esfriar", use_container_width=True, help="Pausa física imediata"):
             roteiro_calma = (
