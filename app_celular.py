@@ -1,5 +1,6 @@
 
 
+
 import os
 import re
 import json
@@ -69,15 +70,15 @@ st.markdown("""
     /* Caixa de ferramentas compacta no alto (texto inteiro sem cortar) */
     div[data-testid="stVerticalBlockBorderWrapper"] {
         border-radius: 14px !important;
-        padding: 0.25rem 0.3rem !important;
+        padding: 0.25rem 0.25rem !important;
         margin-bottom: 0.5rem !important;
     }
     div[data-testid="stVerticalBlockBorderWrapper"] button {
         border-radius: 999px !important;
         height: 2rem !important;
         min-height: 2rem !important;
-        padding: 0 0.1rem !important;
-        font-size: 0.72rem !important;
+        padding: 0 0.05rem !important;
+        font-size: 0.68rem !important;
         white-space: nowrap !important;
         overflow: visible !important;
     }
@@ -269,19 +270,19 @@ def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_fina
         )
         return resp.choices[0].message.content
 # ==============================================================================
-# BARRA SUPERIOR FIXA NO ALTO (LOGOTIPO NO LUGAR DO CADEADO + TÍTULO PRESO)
+# BARRA SUPERIOR FIXA NO ALTO (LOGOTIPO ALINHADO NO TOPO + TÍTULO PRESO)
 # ==============================================================================
 logo_html = (
-    f'<img src="{LOGO_DATA_URI}" style="width:46px; height:46px; object-fit:contain; border-radius:50%; flex-shrink:0;" />'
+    f'<img src="{LOGO_DATA_URI}" style="width:44px; height:44px; object-fit:contain; border-radius:50%; flex-shrink:0; margin-top:2px;" />'
     if LOGO_DATA_URI else "🔒"
 )
 st.markdown(f"""
     <div class="topo-fixo-app">
-        <div style="display:flex; align-items:center; justify-content:flex-start; gap:12px;">
+        <div style="display:flex; align-items:flex-start; justify-content:flex-start; gap:10px;">
             {logo_html}
             <div>
-                <h2 style="margin:0; padding:0; font-size:1.35rem; line-height:1.15;">Meu Segredo Emocional</h2>
-                <p style="margin:0.15rem 0 0 0; font-size:0.78rem; opacity:0.75;">Conversa segura - sair do app apaga histórico</p>
+                <h2 style="margin:0; padding:0; font-size:1.3rem; line-height:1.15;">Meu Segredo Emocional</h2>
+                <p style="margin:0.2rem 0 0 0; font-size:0.78rem; opacity:0.75;">Conversa segura - sair do app apaga histórico</p>
             </div>
         </div>
     </div>
@@ -308,25 +309,15 @@ if chave_url and not st.session_state.api_key_usuario:
     if prov_url in PROVEDORES:
         st.session_state.provedor_escolhido = prov_url
 
-# Ativa automaticamente ?embed=true (remove coroa e bonequinho) + restaura chave salva
 components.html(
     """
     <script>
     const urlParams = new URLSearchParams(window.parent.location.search);
     const chaveSalva = localStorage.getItem('lcbasic_api_key');
     const provSalvo = localStorage.getItem('lcbasic_provedor');
-    let precisaRedirecionar = false;
-
-    if (urlParams.get('embed') !== 'true') {
-        urlParams.set('embed', 'true');
-        precisaRedirecionar = true;
-    }
     if (chaveSalva && !urlParams.get('k')) {
         urlParams.set('k', chaveSalva);
         if (provSalvo) urlParams.set('p', provSalvo);
-        precisaRedirecionar = true;
-    }
-    if (precisaRedirecionar) {
         window.parent.location.search = urlParams.toString();
     }
     </script>
@@ -583,7 +574,7 @@ if st.session_state.rolar_para_inicio:
             } else if (ancora) {
                 ancora.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
-       }, 350);
+        }, 350);
         </script>
         """,
         height=0
