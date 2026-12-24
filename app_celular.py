@@ -724,7 +724,7 @@ if texto_para_exibir:
             st.error(f"Não foi possível conectar com {provedor_curto}. Verifique se sua chave tem cota ativa ou tente enviar novamente.")
 
 # ==============================================================================
-# SALVA HISTÓRICO LOCAL NO APARELHO E ROLA PARA A 15ª LINHA DA RESPOSTA
+# SALVA HISTÓRICO LOCAL NO APARELHO E ROLA PARA A 10ª LINHA DA RESPOSTA
 # ==============================================================================
 if st.session_state.modo_historico and len(st.session_state.mensagens) > 1:
     hist_local_json = json.dumps(st.session_state.mensagens[-12:], ensure_ascii=False)
@@ -754,9 +754,9 @@ if st.session_state.rolar_para_inicio:
                 setTimeout(function() {
                     const container = doc.querySelector('[data-testid="stAppViewContainer"]') || doc.querySelector('section.main');
                     if (container && container.scrollHeight > container.clientHeight) {
-                        container.scrollBy({ top: 340, behavior: 'smooth' });
+                        container.scrollBy({ top: 220, behavior: 'smooth' });
                     } else {
-                        window.parent.scrollBy({ top: 340, behavior: 'smooth' });
+                        window.parent.scrollBy({ top: 220, behavior: 'smooth' });
                     }
                 }, 80);
             }
