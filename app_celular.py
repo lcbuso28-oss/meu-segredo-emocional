@@ -551,11 +551,11 @@ with st.container(border=True):
         st.markdown('<div class="legenda-modo">esquece das conversas ao sair do app</div>', unsafe_allow_html=True)
 
 # ==============================================================================
-# ÁREA PRINCIPAL DE CONVERSA (COM ÂNCORA REAL NO INÍCIO DA ÚLTIMA RESPOSTA)
+# ÁREA PRINCIPAL DE CONVERSA (ÂNCORA NA ÚLTIMA PERGUNTA DO USUÁRIO)
 # ==============================================================================
 total_msgs = len(st.session_state.mensagens)
 for idx, msg in enumerate(st.session_state.mensagens):
-    if idx == total_msgs - 1 and msg["role"] == "assistant" and total_msgs > 1:
+    if idx == total_msgs - 2 and msg["role"] == "user" and total_msgs > 2:
         st.markdown('<div id="ancora-topo-resposta"></div>', unsafe_allow_html=True)
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
@@ -744,7 +744,7 @@ if st.session_state.rolar_para_inicio:
     components.html(
         """
         <script>
-        function irParaDecimaQuintaLinha() {
+        function posicionarPerguntaEResposta() {
             const doc = window.parent.document;
             if (doc.activeElement) { doc.activeElement.blur(); }
             doc.querySelectorAll('textarea, input').forEach(el => el.blur());
@@ -754,15 +754,15 @@ if st.session_state.rolar_para_inicio:
                 setTimeout(function() {
                     const container = doc.querySelector('[data-testid="stAppViewContainer"]') || doc.querySelector('section.main');
                     if (container && container.scrollHeight > container.clientHeight) {
-                        container.scrollBy({ top: 220, behavior: 'smooth' });
+                        container.scrollBy({ top: -12, behavior: 'smooth' });
                     } else {
-                        window.parent.scrollBy({ top: 220, behavior: 'smooth' });
+                        window.parent.scrollBy({ top: -12, behavior: 'smooth' });
                     }
                 }, 80);
             }
         }
-        setTimeout(irParaDecimaQuintaLinha, 250);
-        setTimeout(irParaDecimaQuintaLinha, 700);
+        setTimeout(posicionarPerguntaEResposta, 250);
+        setTimeout(posicionarPerguntaEResposta, 700);
         </script>
         """,
         height=0
