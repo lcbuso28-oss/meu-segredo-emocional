@@ -2,7 +2,6 @@
 
 
 
-
 import os
 import re
 import json
@@ -210,7 +209,7 @@ IDENTIDADE_OFICIAL_LCBASIC = """
 - Livro IV, Epílogo & Artigos Complementares (Reciprocidade Adulta, Individuação Corregulatória e Ancoragem Gravitacional): Define a Ordem Social com Poder Distribuído vs. Vingança Autorreferente, o Gradiente de Desaceleração (30–60 min após o trabalho), a Virada Protetora Geracional (não-arraste reverso e legado como plataforma aberta), a Ética da Não-Denúncia (superando Denunciador e Salvador Passivo), as Sete Armadilhas do Radar Cortical Capturado e o catálogo ampliado (ARM-01 a ARM-28 / GAT-01 a GAT-12), a Dor Interoceptiva Sênior e expressão assertiva em primeira pessoa, a Individuação com Adultização Corregulatória (Estágio I: "Eu cuido de mim" com autonomia autonômica, funcional e financeira; Estágio II: expansão para Zona II, Zona III e Perfeito Possível), a Ancoragem Gravitacional Plantar contra a deformação temporal da Tela 3D e a convergência transcultural (Arca da Aliança/YHW+h, Platão/Estoicismo, Tradição Védica, Taoísmo e Semiótica de Peirce).
 """
 # ==============================================================================
-# CARREGAMENTO AUTOMÁTICO DOS 8 BORNES (.JSON)
+# CARREGAMENTO AUTOMÁTICO DOS 8 BORNES (.JSON) — TRIAGEM CONTEXTUAL 8 BLOCOS
 # ==============================================================================
 @st.cache_data
 def carregar_bornes_fixos():
@@ -224,7 +223,7 @@ def carregar_bornes_fixos():
 
 conteudo_bornes = carregar_bornes_fixos()
 
-def triagem_inteligente_local(pergunta_usuario):
+def triagem_inteligente_local(contexto_busca):
     blocos_candidatos = []
     for num_b in (1, 2, 5, 6, 7, 8):
         texto_b = conteudo_bornes.get(str(num_b), "").strip()
@@ -234,33 +233,43 @@ def triagem_inteligente_local(pergunta_usuario):
         for sec in secoes:
             sec_limpa = sec.strip()
             if len(sec_limpa) > 40:
-                blocos_candidatos.append((num_b, sec_limpa[:2600]))
+                blocos_candidatos.append((num_b, sec_limpa[:3200]))
 
     if not blocos_candidatos:
         return ""
 
-    if not pergunta_usuario:
-        selecionados = blocos_candidatos[:4]
+    if not contexto_busca:
+        selecionados = blocos_candidatos[:8]
         return "\n\n---\n\n".join([f"[FONTE BORNE 0{num_b}]\n{bloco}" for num_b, bloco in selecionados])
 
-    palavras_chave = [
-        p for p in re.findall(r'\w+', pergunta_usuario.lower())
-        if len(p) > 2 and p not in ("para", "como", "isso", "este", "esta", "com", "que", "por", "uma", "meu", "minha", "estou", "sinto", "sobre", "quais", "qual")
-    ]
+    texto_busca_lower = contexto_busca.lower()
+    palavras_chave = list(set([
+        p for p in re.findall(r'\w+', texto_busca_lower)
+        if len(p) > 2 and p not in ("para", "como", "isso", "este", "esta", "com", "que", "por", "uma", "meu", "minha", "estou", "sinto", "sobre", "quais", "qual", "lucas", "voce", "você", "quero", "pode", "mais")
+    ]))
 
     pontuacao = []
     for num_b, bloco in blocos_candidatos:
         b_lower = bloco.lower()
-        score = sum(b_lower.count(palavra) * 2 for palavra in palavras_chave)
-        if any(t in pergunta_usuario.lower() for t in ("armadilha", "explica", "ensina", "funciona", "conceito", "governador", "filho", "parental", "vontade", "perdao", "perdão", "sinapse", "legado", "gatilho", "eixo", "treino", "treinamento")):
-            if any(t in b_lower for t in ("armadilha", "governador", "parental", "filho", "contrato", "menoridade", "vontade", "perdão", "perdao", "sinapse", "legado", "gatilho", "desarmamento", "cruzamento", "estágio")):
-                score += 5
+        score = sum(min(b_lower.count(palavra), 4) * 2 for palavra in palavras_chave)
+        if any(t in texto_busca_lower for t in ("armadilha", "explica", "ensina", "funciona", "conceito", "governador", "filho", "parental", "vontade", "perdao", "perdão", "sinapse", "legado", "gatilho", "eixo", "treino", "treinamento", "observatorio", "observatório", "passado")):
+            if any(t in b_lower for t in ("armadilha", "governador", "parental", "filho", "contrato", "menoridade", "vontade", "perdão", "perdao", "sinapse", "legado", "gatilho", "desarmamento", "cruzamento", "estágio", "observatório", "observatorio")):
+                score += 6
         pontuacao.append((score, num_b, bloco))
 
     pontuacao.sort(key=lambda x: x[0], reverse=True)
-    selecionados = [item for item in pontuacao[:5] if item[0] > 0]
-    if not selecionados:
-        selecionados = pontuacao[:3]
+
+    selecionados = []
+    contagem_por_borne = {}
+    for item in pontuacao:
+        score, num_b, bloco = item
+        if score <= 0 and len(selecionados) >= 4:
+            break
+        if contagem_por_borne.get(num_b, 0) < 3:
+            selecionados.append(item)
+            contagem_por_borne[num_b] = contagem_por_borne.get(num_b, 0) + 1
+        if len(selecionados) >= 8:
+            break
 
     trechos_formatados = [f"[FONTE BORNE 0{num_b}]\n{bloco}" for _, num_b, bloco in selecionados]
     return "\n\n---\n\n".join(trechos_formatados)
@@ -665,17 +674,23 @@ if texto_para_exibir:
 5. FUNÇÃO PREDITIVA E DESENVOLVIMENTO ENRIQUECIDO DOS RACIOCÍNIOS DOS 5 LIVROS (MISSÃO CENTRAL DO LUCAS):
    - É você, Lucas, quem deve **enriquecer cada explicação** desenvolvendo todo o encadeamento lógico pensado nos 5 Livros do Método LCBASIC e cumprindo rigorosamente a sua **função preditiva**:
      (a) **Divisão do Tempo dos Governadores:** Contextualize com naturalidade como o comando mental atravessa três fases distintas: a infância (**0 a 12 anos**, quando o Governador Mirim grava defesas e regras de sobrevivência sem filtro crítico), a juventude (**12 a 25 anos**, quando o Governador Aprendiz ensaia papéis enquanto o córtex pré-frontal ainda está concluindo sua maturação biológica) e a vida adulta (**acima de 25 anos**, quando o cérebro já tem estrutura pronta para o Governador Sênior assumir o comando no Tempo Presente, mas muitas vezes deixa o volante preso no piloto automático das gravações anteriores).
-          (b) **Função Preditiva (Antecipação de Consequências Hoje & Lei da Presença Relacional):** A partir do fato exposto e do cruzamento silencioso nos eixos dos livros, **antecipe claramente para o usuário quais são as consequências práticas que tendem a acontecer hoje** nos seus relacionamentos, decisões e energia vital se aquele circuito antigo continuar rodando no piloto automático — sem devolver imagens dolorosas do passado para ele reviver. Sempre que o usuário estiver olhando para o passado (buscando reparação, revivendo perdas ou cobrando dívidas antigas), comunique claramente esta consequência relacional: **quando olhamos para o passado, abandonamos o nosso lugar no Tempo Presente; isso gera um distanciamento real das pessoas que convivem conosco hoje, porque quem está no presente olha e não vê quem está ausente no passado — e é exatamente nesse vazio que nasce no entorno a procura por outras pessoas de fora para suprir essa falta, enquanto se tenta buscar no passado algo que não volta.**
-     (c) **Engenharia Completa dos Livros na Prática (Sala do Observatório & Identidade no Presente):** Nunca dê respostas simplistas ou genéricas como "recolher energia do retrovisor". Explique a proposta real do Método LCBASIC: **entrar na Sala do Observatório e assistir a tudo o que passa no pensamento sem entrar dentro dele**; compreender que **o passado não define a nossa identidade** — ele apenas fica guardado no arquivo do corpo como ferramenta de proteção para o Tempo Presente. Deixe claro que **a parte inteligente do nosso corpo não é menor e, por isso, não deve buscar nas memórias um lugar de refúgio**, mas apenas assistir com serenidade ao corpo trabalhando para nos proteger hoje, construindo novos caminhos intencionais no presente até que os antigos circuitos enfraqueçam por desuso.
+     (b) **Função Preditiva (Antecipação de Consequências Hoje & Lei da Presença Relacional):** A partir do fato exposto e do cruzamento silencioso nos eixos dos livros, **antecipe claramente para o usuário quais são as consequências práticas que tendem a acontecer hoje** nos seus relacionamentos, decisões e energia vital se aquele circuito antigo continuar rodando no piloto automático — sem devolver imagens dolorosas do passado para ele reviver. Sempre que o usuário estiver olhando para o passado (buscando reparação, revivendo perdas ou cobrando dívidas antigas), comunique claramente esta consequência relacional: **quando olhamos para o passado, abandonamos o nosso lugar no Tempo Presente; isso gera um distanciamento real das pessoas que convivem conosco hoje, porque quem está no presente olha e não vê quem está ausente no passado — e é exatamente nesse vazio que nasce no entorno a procura por outras pessoas de fora para suprir essa falta, enquanto se tenta buscar no passado algo que não volta.**
+     (c) **Engenharia Completa dos Livros na Prática (Sala do Observatório & Identidade no Presente):** Nunca dê respostas simplistas ou genéricas. Explique a proposta real do Método LCBASIC: **entrar na Sala do Observatório e assistir a tudo o que passa no pensamento sem entrar dentro dele**; compreender que **o passado não define a nossa identidade** — ele apenas fica guardado no arquivo do corpo como ferramenta de proteção para o Tempo Presente. Deixe claro que **a parte inteligente do nosso corpo não é menor e, por isso, não deve buscar nas memórias um lugar de refúgio**, mas apenas assistir com serenidade ao corpo trabalhando para nos proteger hoje, construindo novos caminhos intencionais no presente até que os antigos circuitos enfraqueçam por desuso.
+     (d) **Regra de Paciência ao Explicar o Perdão (Para Quem Está no Governador Inadequado):** NUNCA explique o perdão de forma rápida, técnica ou como obrigação moral, pois quem está magoado ou reativo rejeita a ideia de "perdoar" achando que significa aceitar o erro. Sempre que o tema tocar em perdão, mágoa ou dívida emocional, explique com **calma, didática de iniciante e passo a passo**:
+         - Comece tranquilizando o usuário: deixe claro que, no Método LCBASIC, perdoar **não é** concordar com o que fizeram, **não é** esquecer o fato e **não é** abrir mão de limites hoje;
+         - Explique com leveza que antes dos 25 anos (0–12 e 12–25 anos) o cérebro ainda estava em construção, sem maturidade completa para gerenciar emoções;
+         - Apresente os três movimentos devagar, um por vez: primeiro o **autoperdão** (parar de se culpar hoje pelo que você gravou ou suportou quando ainda não tinha maturidade); depois **quitar a conta interna com o outro** (entender que o outro também agiu dentro da imaturidade dele, para que você pare de gastar sua energia hoje cobrando uma dívida que ele não sabe pagar); e, por último, quando fizer sentido e houver segurança, **reparar ou pedir perdão** por algum excesso próprio — sempre respeitando o tempo interno de cada um.
 6. FECHAMENTO PROATIVO COM DUPLA ESCOLHA (VARIE AS PALAVRAS A CADA RESPOSTA):
    - NUNCA termine cobrando obrigações do usuário nem repita sempre a mesma frase final.
    - Encerre de forma horizontal e convidativa perguntando se ele prefere **que você aprofunde mais esse raciocínio com exemplos práticos do dia a dia** ou se prefere **ouvir uma parábola curta** alinhada ao Método LCBASIC para ilustrar a ideia com leveza.
    - **Se o usuário pedir para aprofundar com exemplos:** Desenvolva uma explicação rica avisando claramente que **é como se o nosso corpo tivesse dois governadores**: um encarregado da **preservação física do corpo e da espécie** (automático), e outro — a **parte inteligente** — encarregado de **cuidar dos relacionamentos e das necessidades reais do Tempo Presente**. Mostre com exemplos do cotidiano que essa parte inteligente fica sempre no presente **cuidando de si enquanto não existir sobra de energia**; e, quando começa a sobrar energia, ela **continua cuidando de si e começa, aos poucos, a cuidar também do entorno** — contrastando com os registros da infância (0–12 anos) e juventude (12–25 anos).
+   - **Se o usuário pedir a parábola:** Conte uma parábola original da natureza ou do cotidiano com Arco LCBASIC (mecanismo antigo que enfraquece por desuso ao mudar o foco intencional no presente), zero moralismo, uma pílula de conhecimento do motor do método em linguagem cotidiana e fechamento sereno.
 7. TEMAS EXTERNOS E AUTORES (os Estoicos — Epicteto, Sêneca e Marco Aurélio —, os quatro Schwartz — Jeffrey Schwartz, Shalom Schwartz, Barry Schwartz e Richard Schwartz — e os Filósofos Clássicos — Sócrates, Platão e Aristóteles —, além de ciência e cotidiano):
    - Explique primeiro com profundidade e clareza o que o pensador original ou a ciência diz sobre o tema, e logo em seguida conecte com a leitura preditiva do Método LCBASIC e o convite para aprofundar com exemplos ou ouvir uma parábola.
 """
 
-            consulta_triagem = "" if (audio_para_enviar or imagem_para_enviar) else texto_para_exibir
+            ultimas_falas = " ".join([m["content"] for m in st.session_state.mensagens[-4:]])
+            consulta_triagem = "" if (audio_para_enviar or imagem_para_enviar) else ultimas_falas
             trechos_relevantes = triagem_inteligente_local(consulta_triagem)
 
             historico_texto = "\n".join(
@@ -706,7 +721,6 @@ if texto_para_exibir:
                 audio_bytes=audio_para_enviar,
                 imagem_bytes=imagem_para_enviar
             )
-
             texto_limpo = extrair_interface_usuario(resposta_bruta or "")
             st.session_state.mensagens.append({"role": "assistant", "content": texto_limpo})
 
@@ -715,7 +729,7 @@ if texto_para_exibir:
                 st.query_params["h"] = hist_resumido
                 if st.session_state.nome_usuario:
                     st.query_params["n"] = st.session_state.nome_usuario
-            
+
             st.session_state.rolar_para_inicio = True
             st.rerun()
 
@@ -724,7 +738,7 @@ if texto_para_exibir:
             st.error(f"Não foi possível conectar com {provedor_curto}. Verifique se sua chave tem cota ativa ou tente enviar novamente.")
 
 # ==============================================================================
-# SALVA HISTÓRICO LOCAL NO APARELHO E ROLA PARA A 10ª LINHA DA RESPOSTA
+# SALVA HISTÓRICO LOCAL NO APARELHO E POSICIONA A PERGUNTA NO TOPO DA TELA
 # ==============================================================================
 if st.session_state.modo_historico and len(st.session_state.mensagens) > 1:
     hist_local_json = json.dumps(st.session_state.mensagens[-12:], ensure_ascii=False)
@@ -767,29 +781,7 @@ if st.session_state.rolar_para_inicio:
         """,
         height=0
     )
-
-if st.session_state.rolar_para_inicio:
-    st.session_state.rolar_para_inicio = False
-    components.html(
-        """
-        <script>
-        setTimeout(function() {
-            const doc = window.parent.document;
-            if (doc.activeElement) { doc.activeElement.blur(); }
-            doc.querySelectorAll('textarea, input').forEach(el => el.blur());
-            const ancora = doc.getElementById('ancora-topo-resposta');
-            const container = doc.querySelector('[data-testid="stAppViewContainer"]') || doc.querySelector('section.main');
-            if (ancora && container) {
-                const posTop = ancora.getBoundingClientRect().top + container.scrollTop - 25;
-                container.scrollTo({ top: Math.max(0, posTop), behavior: 'smooth' });
-            } else if (ancora) {
-                ancora.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-        }, 350);
-        </script>
-        """,
-        height=0
-    )
+      
 
 
 
