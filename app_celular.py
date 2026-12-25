@@ -131,7 +131,6 @@ st.markdown("""
     }
     </style>
 """, unsafe_allow_html=True)
-@st.cache_data
 def carregar_logo_b64():
     if os.path.exists(ARQUIVO_LOGO):
         with open(ARQUIVO_LOGO, "rb") as f:
@@ -202,7 +201,6 @@ PROVEDORES = {
     }
 }
 
-@st.cache_data
 def carregar_bornes_fixos():
     bornes = {str(i): "" for i in range(1, 13)}
     if os.path.exists(ARQUIVO_BIBLIOTECA):
