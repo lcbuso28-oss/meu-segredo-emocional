@@ -630,14 +630,19 @@ if foto_capturada is not None:
 
 if clicou_enviar and texto_digitado and texto_digitado.strip():
     texto_para_exibir = texto_digitado.strip()
-    saudacoes = ("oi", "olá", "ola", "bom dia", "boa tarde", "boa noite", "tudo bem", "ei")
+    palavras = texto_para_exibir.strip("!.?, ").split()
+    nao_e_nome = (
+        "oi", "olá", "ola", "bom", "boa", "tudo", "ei", "conte", "fale",
+        "explica", "quero", "como", "por", "porque", "estou", "sinto", "me", "meu", "minha"
+    )
     if (
         len(st.session_state.mensagens) == 1
         and not st.session_state.get("nome_usuario")
-        and len(texto_para_exibir) <= 35
-        and texto_para_exibir.lower().strip("!.?, ") not in saudacoes
+        and 1 <= len(palavras) <= 2
+        and len(texto_para_exibir) <= 22
+        and palavras[0].lower() not in nao_e_nome
     ):
-        st.session_state.nome_usuario = texto_para_exibir
+        st.session_state.nome_usuario = texto_para_exibir.strip("!.?, ")
 
 if texto_para_exibir:
     st.session_state.mensagens.append({"role": "user", "content": texto_para_exibir})
