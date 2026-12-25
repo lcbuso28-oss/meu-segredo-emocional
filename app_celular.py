@@ -85,11 +85,18 @@ st.markdown("""
     div[data-testid="stVerticalBlockBorderWrapper"] button {
         border-radius: 12px !important;
         height: auto !important;
-        min-height: 2.3rem !important;
-        padding: 0.25rem 0.35rem !important;
-        font-size: 0.72rem !important;
-        line-height: 1.15 !important;
-        white-space: normal !important;
+        min-height: 2.6rem !important;
+        padding: 0.25rem 0.2rem !important;
+        line-height: 1.12 !important;
+        white-space: pre-wrap !important;
+    }
+    div[data-testid="stVerticalBlockBorderWrapper"] button p {
+        font-size: 0.64rem !important;
+        line-height: 1.12 !important;
+        white-space: pre-wrap !important;
+        overflow: visible !important;
+        text-overflow: unset !important;
+        margin: 0 !important;
     }
     .legenda-modo {
         font-size: 0.66rem;
@@ -478,7 +485,7 @@ with st.container(border=True):
     col_esq, col_dir = st.columns([1, 1])
     with col_esq:
         ativo_com = st.session_state.modo_historico
-        rotulo_com = "🟢 App com Histórico" if ativo_com else "⚪ App com Histórico"
+        rotulo_com = "🟢 App  \ncom Histórico" if ativo_com else "⚪ App  \ncom Histórico"
         if st.button(rotulo_com, use_container_width=True, type="primary" if ativo_com else "secondary"):
             st.session_state.modo_historico = True
             st.query_params["m"] = "1"
@@ -493,7 +500,7 @@ with st.container(border=True):
 
     with col_dir:
         ativo_sem = not st.session_state.modo_historico
-        rotulo_sem = "🔒 App sem Histórico" if ativo_sem else "⚪ App sem Histórico"
+        rotulo_sem = "🔒 App  \nsem Histórico" if ativo_sem else "⚪ App  \nsem Histórico"
         if st.button(rotulo_sem, use_container_width=True, type="primary" if ativo_sem else "secondary"):
             st.session_state.modo_historico = False
             st.session_state.mensagens = [MENSAGEM_INICIAL]
