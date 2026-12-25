@@ -4,6 +4,12 @@
 
      
 
+
+
+
+
+
+
 import os
 import re
 import json
@@ -15,12 +21,9 @@ from openai import OpenAI
 from anthropic import Anthropic
 
 PASTA_APP = os.path.dirname(os.path.abspath(__file__))
-ARQUIVO_BIBLIOTECA = os.path.join(PASTA_APP, "biblioteca_8_bornes_lcbasic_v8.json")
+ARQUIVO_BIBLIOTECA = os.path.join(PASTA_APP, "biblioteca_12_bornes_lcbasic_v12.json")
 ARQUIVO_LOGO = os.path.join(PASTA_APP, "logo_app.png")
 
-# ==============================================================================
-# CONFIGURAÇÕES VISUAIS DO APP NO CELULAR (MODO HISTÓRICO + IDENTIDADE RODAPÉ)
-# ==============================================================================
 st.set_page_config(
     page_title="Meu Segredo Emocional",
     page_icon=ARQUIVO_LOGO if os.path.exists(ARQUIVO_LOGO) else "🔒",
@@ -40,7 +43,6 @@ st.markdown("""
         display: none !important;
     }
 
-    /* Barra inferior FIXA e OPACA com Logotipo e Nome quebrado à esquerda */
     .barra-rodape-marca {
         position: fixed !important;
         bottom: 0 !important;
@@ -61,7 +63,6 @@ st.markdown("""
         }
     }
 
-    /* Topo livre e folga inferior para a caixa de texto parar acima da barra */
     .block-container {
         padding-top: 0.65rem !important;
         padding-bottom: 6.8rem !important;
@@ -76,7 +77,6 @@ st.markdown("""
         min-width: 0 !important;
     }
 
-    /* Seletor superior dividido em 2 lados (Com Histórico vs Sem Histórico) */
     div[data-testid="stVerticalBlockBorderWrapper"] {
         border-radius: 14px !important;
         padding: 0.3rem 0.35rem !important;
@@ -100,7 +100,6 @@ st.markdown("""
         padding: 0 0.15rem;
     }
 
-    /* Caixa única de entrada logo acima da barra da marca */
     div[data-testid="stForm"] {
         border: 1px solid rgba(128, 128, 128, 0.35) !important;
         border-radius: 22px !important;
@@ -125,7 +124,6 @@ st.markdown("""
     }
     </style>
 """, unsafe_allow_html=True)
-
 @st.cache_data
 def carregar_logo_b64():
     if os.path.exists(ARQUIVO_LOGO):
@@ -135,10 +133,13 @@ def carregar_logo_b64():
 
 LOGO_DATA_URI = carregar_logo_b64()
 
+def renderizar_js(codigo_js):
+    tag_abre = "<scr" + "ipt>"
+    tag_fecha = "</scr" + "ipt>"
+    components.html(f"{tag_abre}\n{codigo_js}\n{tag_fecha}", height=0)
+
 if LOGO_DATA_URI:
-    components.html(
-        f"""
-        <script>
+    renderizar_js(f"""
         const doc = window.parent.document;
         doc.querySelectorAll("link[rel*='icon']").forEach(el => el.remove());
         ['icon', 'shortcut icon', 'apple-touch-icon'].forEach(rel => {{
@@ -148,10 +149,7 @@ if LOGO_DATA_URI:
             link.href = '{LOGO_DATA_URI}';
             doc.head.appendChild(link);
         }});
-        </script>
-        """,
-        height=0
-    )
+    """)
 
 H = "https://"
 PROVEDORES = {
@@ -196,25 +194,21 @@ PROVEDORES = {
         "aceita_multimodal": False
     }
 }
-# ==============================================================================
-# CARREGAMENTO AUTOMÁTICO DOS 8 BORNES (.JSON) — BORNE 3 COMO COMANDO MESTRE
-# ==============================================================================
+
 @st.cache_data
 def carregar_bornes_fixos():
-    bornes = {str(i): "" for i in range(1, 9)}
+    bornes = {str(i): "" for i in range(1, 13)}
     if os.path.exists(ARQUIVO_BIBLIOTECA):
         with open(ARQUIVO_BIBLIOTECA, "r", encoding="utf-8") as f:
             dados = json.load(f)
-            for i in range(1, 9):
+            for i in range(1, 13):
                 bornes[str(i)] = dados.get(str(i), "")
     return bornes
 
 conteudo_bornes = carregar_bornes_fixos()
-
 def triagem_inteligente_local(contexto_busca):
-    blocos_candidatos = []
-    # Busca dinâmica nos demais bornes (1, 2, 4, 5, 6, 7, 8), pois o Borne 3 já vai integral no sistema
-    for num_b in (1, 2, 4, 5, 6, 7, 8):
+    blocos_candidatos = list()
+    for num_b in (1, 2, 3, 4, 5, 6, 7, 10, 11, 12):
         texto_b = conteudo_bornes.get(str(num_b), "").strip()
         if not texto_b:
             continue
@@ -222,14 +216,14 @@ def triagem_inteligente_local(contexto_busca):
         for sec in secoes:
             sec_limpa = sec.strip()
             if len(sec_limpa) > 40:
-                blocos_candidatos.append((num_b, sec_limpa[:3200]))
+                blocos_candidatos.append((num_b, sec_limpa[:2800]))
 
     if not blocos_candidatos:
         return ""
 
     if not contexto_busca:
         selecionados = blocos_candidatos[:8]
-        return "\n\n---\n\n".join([f"[FONTE BORNE 0{num_b}]\n{bloco}" for num_b, bloco in selecionados])
+        return "\n\n---\n\n".join([f"[FONTE BORNE {num_b:02d}]\n{bloco}" for num_b, bloco in selecionados])
 
     texto_busca_lower = contexto_busca.lower()
     palavras_chave = list(set([
@@ -237,30 +231,30 @@ def triagem_inteligente_local(contexto_busca):
         if len(p) > 2 and p not in ("para", "como", "isso", "este", "esta", "com", "que", "por", "uma", "meu", "minha", "estou", "sinto", "sobre", "quais", "qual", "lucas", "voce", "você", "quero", "pode", "mais")
     ]))
 
-    pontuacao = []
+    pontuacao = list()
     for num_b, bloco in blocos_candidatos:
         b_lower = bloco.lower()
         score = sum(min(b_lower.count(palavra), 4) * 2 for palavra in palavras_chave)
-        if any(t in texto_busca_lower for t in ("armadilha", "explica", "ensina", "funciona", "conceito", "governador", "filho", "parental", "vontade", "perdao", "perdão", "sinapse", "legado", "gatilho", "eixo", "treino", "treinamento", "observatorio", "observatório", "passado")):
-            if any(t in b_lower for t in ("armadilha", "governador", "parental", "filho", "contrato", "menoridade", "vontade", "perdão", "perdao", "sinapse", "legado", "gatilho", "desarmamento", "cruzamento", "estágio", "observatório", "observatorio")):
+        if any(t in texto_busca_lower for t in ("armadilha", "explica", "ensina", "funciona", "conceito", "governador", "filho", "parental", "vontade", "perdao", "perdão", "sinapse", "legado", "gatilho", "eixo", "treino", "treinamento", "observatorio", "observatório", "passado", "parabola", "parábola", "historia", "história")):
+            if any(t in b_lower for t in ("armadilha", "governador", "parental", "filho", "contrato", "menoridade", "vontade", "perdão", "perdao", "sinapse", "legado", "gatilho", "desarmamento", "cruzamento", "estágio", "observatório", "observatorio", "parábola", "tacho", "minhoca", "primavera")):
                 score += 6
         pontuacao.append((score, num_b, bloco))
 
     pontuacao.sort(key=lambda x: x[0], reverse=True)
 
-    selecionados = []
+    selecionados = list()
     contagem_por_borne = {}
     for item in pontuacao:
         score, num_b, bloco = item
         if score <= 0 and len(selecionados) >= 4:
             break
-        if contagem_por_borne.get(num_b, 0) < 3:
+        if contagem_por_borne.get(num_b, 0) < 2:
             selecionados.append(item)
             contagem_por_borne[num_b] = contagem_por_borne.get(num_b, 0) + 1
         if len(selecionados) >= 8:
             break
 
-    trechos_formatados = [f"[FONTE BORNE 0{num_b}]\n{bloco}" for _, num_b, bloco in selecionados]
+    trechos_formatados = [f"[FONTE BORNE {num_b:02d}]\n{bloco}" for _, num_b, bloco in selecionados]
     return "\n\n---\n\n".join(trechos_formatados)
 
 def extrair_interface_usuario(resposta_bruta):
@@ -275,7 +269,7 @@ def extrair_interface_usuario(resposta_bruta):
         linhas_limpas = [
             l for l in linhas
             if not l.strip().startswith(("[", "*", "-", "•"))
-            and not any(k in l for k in ("Fato vs Justificativa", "Instância de Governo", "Plotagem dos Eixos", "Bornes e Quarteto", "Travas de Segurança", "Regras de Ouro"))
+            and not any(k in l for k in ("Fato vs", "Governo e Camada", "Cruzamento dos", "Catalogação", "Travas e Quarentena"))
         ]
         texto = "\n".join(linhas_limpas).strip()
 
@@ -300,7 +294,7 @@ def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_fina
         return resp.content[0].text
     else:
         cliente = OpenAI(api_key=api_key, base_url=cfg["base_url"])
-        mensagens_api = []
+        mensagens_api = list()
         if regras_operacionais:
             mensagens_api.append({"role": "system", "content": regras_operacionais})
 
@@ -331,9 +325,6 @@ def chamar_ia_universal(provedor_nome, api_key, regras_operacionais, prompt_fina
             temperature=0.45
         )
         return resp.choices[0].message.content
-# ==============================================================================
-# INICIALIZAÇÃO DE ESTADOS E RESTAURAÇÃO DE CHAVE + HISTÓRICO LOCAL DO APARELHO
-# ==============================================================================
 if "api_key_usuario" not in st.session_state:
     st.session_state.api_key_usuario = ""
 if "provedor_escolhido" not in st.session_state:
@@ -370,7 +361,6 @@ elif modo_url == "1":
 if nome_url and not st.session_state.nome_usuario:
     st.session_state.nome_usuario = nome_url
 
-# Barra fixa inferior da marca (atualiza legenda conforme o modo escolhido)
 legenda_rodape = (
     "Memória local ativa<br/>lembra das conversas no aparelho"
     if st.session_state.modo_historico
@@ -395,10 +385,7 @@ st.markdown(f"""
     </div>
 """, unsafe_allow_html=True)
 
-# Restaura chave e histórico salvo no localStorage do aparelho quando o modo está ativo
-components.html(
-    """
-    <script>
+renderizar_js("""
     const urlParams = new URLSearchParams(window.parent.location.search);
     const chaveSalva = localStorage.getItem('lcbasic_api_key');
     const provSalvo = localStorage.getItem('lcbasic_provedor');
@@ -424,10 +411,7 @@ components.html(
     if (redirecionar) {
         window.parent.location.search = urlParams.toString();
     }
-    </script>
-    """,
-    height=0
-)
+""")
 
 if not st.session_state.api_key_usuario:
     st.info("👋 **Ativação Única:** Escolha sua Inteligência Artificial e cole sua chave. Ela ficará salva apenas neste celular.")
@@ -451,15 +435,10 @@ if not st.session_state.api_key_usuario:
             st.session_state.api_key_usuario = chave_limpa
             st.query_params["k"] = chave_limpa
             st.query_params["p"] = provedor_sel
-            components.html(
-                f"""
-                <script>
+            renderizar_js(f"""
                 localStorage.setItem('lcbasic_api_key', {json.dumps(chave_limpa)});
                 localStorage.setItem('lcbasic_provedor', {json.dumps(provedor_sel)});
-                </script>
-                """,
-                height=0
-            )
+            """)
             st.rerun()
         else:
             st.error("Chave muito curta ou vazia. Copie o código completo gerado pelo provedor.")
@@ -474,10 +453,6 @@ if not st.session_state.api_key_usuario:
         *💡 Dica: Se não quiser gastar nada, escolha **Google Gemini** ou **Groq**, que oferecem chaves gratuitas em menos de 1 minuto.*
         """)
     st.stop()
-
-# ==============================================================================
-# SELETOR DIVIDIDO NO TOPO: [COM HISTÓRICO] vs [SEM HISTÓRICO]
-# ==============================================================================
 MENSAGEM_INICIAL = {
     "role": "assistant",
     "content": (
@@ -508,16 +483,11 @@ with st.container(border=True):
             st.session_state.modo_historico = True
             st.query_params["m"] = "1"
             hist_str = json.dumps(st.session_state.mensagens[-20:], ensure_ascii=False)
-            components.html(
-                f"""
-                <script>
+            renderizar_js(f"""
                 localStorage.setItem('lcbasic_modo_hist', '1');
                 localStorage.setItem('lcbasic_historico', {json.dumps(hist_str)});
                 localStorage.setItem('lcbasic_nome_user', {json.dumps(st.session_state.nome_usuario)});
-                </script>
-                """,
-                height=0
-            )
+            """)
             st.rerun()
         st.markdown('<div class="legenda-modo">lembra das conversas anteriores</div>', unsafe_allow_html=True)
 
@@ -536,21 +506,14 @@ with st.container(border=True):
                 del st.query_params["h"]
             if "n" in st.query_params:
                 del st.query_params["n"]
-            components.html(
-                """
-                <script>
+            renderizar_js("""
                 localStorage.setItem('lcbasic_modo_hist', '0');
                 localStorage.removeItem('lcbasic_historico');
                 localStorage.removeItem('lcbasic_nome_user');
-                </script>
-                """,
-                height=0
-            )
+            """)
             st.rerun()
         st.markdown('<div class="legenda-modo">esquece das conversas ao sair do app</div>', unsafe_allow_html=True)
-# ==============================================================================
-# ÁREA PRINCIPAL DE CONVERSA (ÂNCORA NA ÚLTIMA PERGUNTA DO USUÁRIO)
-# ==============================================================================
+
 total_msgs = len(st.session_state.mensagens)
 for idx, msg in enumerate(st.session_state.mensagens):
     if idx == total_msgs - 2 and msg["role"] == "user" and total_msgs > 2:
@@ -558,9 +521,6 @@ for idx, msg in enumerate(st.session_state.mensagens):
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
 
-# ==============================================================================
-# PAINÉIS EXPANSÍVEIS ACIMA DA CAIXA DE ENTRADA (MICROFONE OU CÂMERA)
-# ==============================================================================
 audio_gravado = None
 foto_capturada = None
 
@@ -569,9 +529,6 @@ if st.session_state.painel_ativo == "mic":
 elif st.session_state.painel_ativo == "cam":
     foto_capturada = st.camera_input("📷 Aponte a câmera e toque para capturar")
 
-# ==============================================================================
-# CAIXA ÚNICA DE DUAS LINHAS (ESCRITA EM CIMA + [🎤] [📷] [⬆️] EMBAIXO)
-# ==============================================================================
 with st.form("caixa_unica_chat", clear_on_submit=True):
     texto_digitado = st.text_area(
         "Mensagem",
@@ -594,10 +551,6 @@ if clicou_mic:
 if clicou_cam:
     st.session_state.painel_ativo = None if st.session_state.painel_ativo == "cam" else "cam"
     st.rerun()
-
-# ==============================================================================
-# PROCESSAMENTO DA ENTRADA (VOZ, CÂMERA OU TEXTO)
-# ==============================================================================
 audio_para_enviar = None
 imagem_para_enviar = None
 texto_para_exibir = None
@@ -655,9 +608,12 @@ if texto_para_exibir:
                 else "\n[IDENTIFICAÇÃO DO USUÁRIO]: O usuário ainda não informou o nome. Cumprimente-o uma única vez de forma acolhedora."
             )
 
-            # Carrega o Comando Mestre diretamente do Borne 3 (.json) sem texto engessado no código
-            comando_borne_3 = conteudo_bornes.get("3", "").strip()
-            regras_operacionais = comando_borne_3 + info_nome
+            comando_borne_8 = conteudo_bornes.get("8", "").strip()
+            comando_borne_9 = conteudo_bornes.get("9", "").strip()
+            if comando_borne_9:
+                comando_borne_8 += f"\n\n=== COMANDOS OPERACIONAIS RESERVA (BORNE 09) ===\n{comando_borne_9}"
+
+            regras_operacionais = comando_borne_8 + info_nome
 
             ultimas_falas = " ".join([m["content"] for m in st.session_state.mensagens[-4:]])
             consulta_triagem = "" if (audio_para_enviar or imagem_para_enviar) else ultimas_falas
@@ -674,7 +630,7 @@ if texto_para_exibir:
             else:
                 entrada_descrita = texto_para_exibir
 
-            prompt_final = f"""[TRECHOS SELECIONADOS DO ACERVO LCBASIC]
+            prompt_final = f"""[TRECHOS SELECIONADOS DO ACERVO LCBASIC (12 BORNES)]
 {trechos_relevantes}
 
 [HISTÓRICO RECENTE DA CONVERSA]
@@ -707,27 +663,17 @@ if texto_para_exibir:
             provedor_curto = st.session_state.provedor_escolhido.split(" (")[0]
             st.error(f"Não foi possível conectar com {provedor_curto}. Verifique se sua chave tem cota ativa ou tente enviar novamente.")
 
-# ==============================================================================
-# SALVA HISTÓRICO LOCAL NO APARELHO E POSICIONA A PERGUNTA NO TOPO DA TELA
-# ==============================================================================
 if st.session_state.modo_historico and len(st.session_state.mensagens) > 1:
     hist_local_json = json.dumps(st.session_state.mensagens[-12:], ensure_ascii=False)
-    components.html(
-        f"""
-        <script>
+    renderizar_js(f"""
         localStorage.setItem('lcbasic_modo_hist', '1');
         localStorage.setItem('lcbasic_historico', {json.dumps(hist_local_json)});
         localStorage.setItem('lcbasic_nome_user', {json.dumps(st.session_state.nome_usuario)});
-        </script>
-        """,
-        height=0
-    )
+    """)
 
 if st.session_state.rolar_para_inicio:
     st.session_state.rolar_para_inicio = False
-    components.html(
-        """
-        <script>
+    renderizar_js("""
         function posicionarPerguntaEResposta() {
             const doc = window.parent.document;
             if (doc.activeElement) { doc.activeElement.blur(); }
@@ -747,28 +693,4 @@ if st.session_state.rolar_para_inicio:
         }
         setTimeout(posicionarPerguntaEResposta, 250);
         setTimeout(posicionarPerguntaEResposta, 700);
-        </script>
-        """,
-        height=0
-    )
-
-
-       
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-               
-
+    """)
