@@ -358,6 +358,17 @@ if chave_url and not st.session_state.api_key_usuario:
     if prov_url in PROVEDORES:
         st.session_state.provedor_escolhido = prov_url
 
+if not st.session_state.api_key_usuario:
+    try:
+        chave_secreta = st.secrets.get("CHAVE_CORTESIA", "")
+        prov_secreto = st.secrets.get("PROVEDOR_CORTESIA", list(PROVEDORES.keys())[0])
+        if chave_secreta:
+            st.session_state.api_key_usuario = chave_secreta
+            if prov_secreto in PROVEDORES:
+                st.session_state.provedor_escolhido = prov_secreto
+    except Exception:
+        pass
+
 if modo_url == "0":
     st.session_state.modo_historico = False
 elif modo_url == "1":
